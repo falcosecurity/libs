@@ -100,6 +100,9 @@ public:
 	void begin_full_proc_scan() { m_scanned_tids.clear(); }
 	/* The full scan reported the thread `tid`, whether its entry is replaced or kept. */
 	void on_thread_scanned(int64_t tid) { m_scanned_tids.insert(tid); }
+	/* A refresh found that the known thread `known` started or stopped sharing the files of its
+	 * process. It keeps its entry and takes the empty fd table of `scanned`, its new scan. */
+	void rescan_files_sharing(sinsp_threadinfo& known, const sinsp_threadinfo& scanned);
 	void create_thread_dependencies_after_proc_scan();
 	/*!
 	  \brief Look up a thread given its tid and return its information,
