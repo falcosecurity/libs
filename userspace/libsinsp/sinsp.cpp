@@ -989,10 +989,16 @@ void sinsp::on_new_entry_from_proc(void* context,
 		                               tinfo->gid,
 		                               must_notify_thread_user_update());
 		if(is_nodriver()) {
+			// A known thread keeps its entry, unless it is new. A known thread that started or
+			// stopped sharing the files of its process takes a new fd table, and the scan reports
+			// its fds into it.
 			auto existing_tinfo = find_thread(tid, true);
 			if(existing_tinfo == nullptr || newti->m_clone_ts > existing_tinfo->m_clone_ts) {
 				sinsp_tinfo = m_thread_manager->add_thread(std::move(newti),
 				                                           must_create_thread_dependencies);
+			} else if((newti->m_flags & PPM_CL_CLONE_FILES) !=
+			          (existing_tinfo->m_flags & PPM_CL_CLONE_FILES)) {
+				m_thread_manager->rescan_files_sharing(*existing_tinfo, *newti);
 			}
 		} else {
 			sinsp_tinfo =

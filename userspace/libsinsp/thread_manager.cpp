@@ -295,6 +295,21 @@ void sinsp_thread_manager::share_fd_table_of_group(sinsp_threadinfo& tinfo) {
 	}
 }
 
+/* The entry keeps everything else, like its plugin fields and its place in its group. The scan
+ * then reports the fds of the thread into its new table. A thread that shares again joins the
+ * table of its group, as it does when it joins the group.
+ */
+void sinsp_thread_manager::rescan_files_sharing(sinsp_threadinfo& known,
+                                                const sinsp_threadinfo& scanned) {
+	if(known.is_main_thread() || known.m_tginfo == nullptr) {
+		return;
+	}
+	move_fd_table_lookup_off(known);
+	known.adopt_fd_table(scanned.get_fd_table_handle());
+	known.m_flags = (known.m_flags & ~PPM_CL_CLONE_FILES) | (scanned.m_flags & PPM_CL_CLONE_FILES);
+	share_fd_table_of_group(known);
+}
+
 bool sinsp_thread_manager::is_live_holder_of(int64_t tid, const sinsp_fdtable& table) {
 	const auto& thread = m_threadtable.get_ref(tid);
 	return thread != nullptr && !thread->is_dead() && thread->get_fd_table() == &table;
