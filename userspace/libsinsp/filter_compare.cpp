@@ -653,6 +653,13 @@ static inline toT flt_cast(const void* ptr, uint32_t len) {
 	return static_cast<toT>(val);
 }
 
+// The left-hand side of an address or network comparison is read at the full width of its type.
+// A length of 0 means the caller did not pass one (see flt_cast), anything shorter would be read
+// past the end of the buffer.
+static inline bool op1_too_short(uint32_t op1_len, size_t size) {
+	return op1_len != 0 && op1_len < size;
+}
+
 bool flt_compare(comparator cmp,
                  ppm_param_type type,
                  const void* operand1,
@@ -723,17 +730,17 @@ bool flt_compare(comparator cmp,
 		                            flt_cast<uint32_t, uint64_t>(operand1, op1_len),
 		                            flt_cast<uint32_t, uint64_t>(operand2, op2_len));
 	case PT_IPV4NET:
-		if(op2_len != sizeof(ipv4net)) {
+		if(op1_too_short(op1_len, sizeof(struct in_addr)) || op2_len != sizeof(ipv4net)) {
 			return cmp.op == CO_NE;
 		}
 		return flt_compare_ipv4net(cmp, (uint64_t) * (uint32_t*)operand1, (ipv4net*)operand2);
 	case PT_IPV6ADDR:
-		if(op2_len != sizeof(ipv6addr)) {
+		if(op1_too_short(op1_len, sizeof(ipv6addr)) || op2_len != sizeof(ipv6addr)) {
 			return cmp.op == CO_NE;
 		}
 		return flt_compare_ipv6addr(cmp, (ipv6addr*)operand1, (ipv6addr*)operand2);
 	case PT_IPV6NET:
-		if(op2_len != sizeof(ipv6net)) {
+		if(op1_too_short(op1_len, sizeof(ipv6addr)) || op2_len != sizeof(ipv6net)) {
 			return cmp.op == CO_NE;
 		}
 		return flt_compare_ipv6net(cmp, (ipv6addr*)operand1, (ipv6net*)operand2);
