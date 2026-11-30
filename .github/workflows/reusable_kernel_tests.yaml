@@ -41,7 +41,7 @@ jobs:
         architecture: [ X64, ARM64 ]
     runs-on: [ "self-hosted", "linux", "${{matrix.architecture}}", "kernel-testing-matrix" ]
     steps:
-      - uses: falcosecurity/kernel-testing@54567e3c919781ad3ccd17e42331a93c22251c74
+      - uses: falcosecurity/kernel-testing@061371e9e006caaba7bd59d7680218b90a80a54e
         id: kernel_tests
         with:
           libsversion: ${{ inputs.libsversion }}
