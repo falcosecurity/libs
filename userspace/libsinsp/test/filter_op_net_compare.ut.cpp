@@ -17,7 +17,11 @@ limitations under the License.
 */
 
 #include <libsinsp/sinsp.h>
+#include <libsinsp/filter_compare.h>
+#include <libsinsp/value_parser.h>
 #include <gtest/gtest.h>
+
+#include <cstring>
 
 #include <sinsp_with_test_input.h>
 
@@ -174,4 +178,40 @@ TEST_F(sinsp_with_test_input, net_ipv6_compare) {
 
 	EXPECT_FALSE(eval_filter(evt, "fd.net == 10.0.0.0/8"));
 	EXPECT_FALSE(eval_filter(evt, "fd.net == 2001:db8:abcd:0012::0/64"));
+}
+
+// The left-hand side of an address or network comparison comes from the event, e.g. an
+// `evt.rawarg.*` value, and can be shorter than the type. It must not be read past its length.
+TEST(flt_compare, net_short_lhs_is_not_read_past_its_length) {
+	auto parse = [](const char* str, ppm_param_type type, uint8_t* buf, size_t size) {
+		return static_cast<uint32_t>(
+		        sinsp_filter_value_parser::string_to_rawval(str, strlen(str), buf, size, type));
+	};
+	uint8_t v4net[sizeof(ipv4net)];
+	const auto v4net_len = parse("10.0.0.0/8", PT_IPV4NET, v4net, sizeof(v4net));
+	uint8_t v6addr[sizeof(ipv6addr)];
+	const auto v6addr_len = parse("2001:db8::1", PT_IPV6ADDR, v6addr, sizeof(v6addr));
+	uint8_t v6net[64];
+	const auto v6net_len = parse("2001:db8::/32", PT_IPV6NET, v6net, sizeof(v6net));
+
+	// Each left-hand buffer holds a matching value, but only its first byte is part of the
+	// operand. Reading the whole type would see a match.
+	uint8_t lhs4[sizeof(uint32_t)];
+	const uint32_t ip4 = htonl(0x0a010203);  // 10.1.2.3
+	memcpy(lhs4, &ip4, sizeof(ip4));
+	EXPECT_TRUE(flt_compare(CO_EQ, PT_IPV4NET, lhs4, v4net, sizeof(lhs4), v4net_len));
+	EXPECT_FALSE(flt_compare(CO_EQ, PT_IPV4NET, lhs4, v4net, 1, v4net_len));
+	EXPECT_TRUE(flt_compare(CO_NE, PT_IPV4NET, lhs4, v4net, 1, v4net_len));
+
+	EXPECT_TRUE(flt_compare(CO_EQ, PT_IPV6ADDR, v6addr, v6addr, sizeof(v6addr), v6addr_len));
+	EXPECT_FALSE(flt_compare(CO_EQ, PT_IPV6ADDR, v6addr, v6addr, 1, v6addr_len));
+	EXPECT_TRUE(flt_compare(CO_NE, PT_IPV6ADDR, v6addr, v6addr, 1, v6addr_len));
+
+	EXPECT_TRUE(flt_compare(CO_EQ, PT_IPV6NET, v6addr, v6net, sizeof(v6addr), v6net_len));
+	EXPECT_FALSE(flt_compare(CO_EQ, PT_IPV6NET, v6addr, v6net, 1, v6net_len));
+	EXPECT_TRUE(flt_compare(CO_NE, PT_IPV6NET, v6addr, v6net, 1, v6net_len));
+
+	// A length of 0 still means "not given" and reads the full width, as flt_cast does.
+	EXPECT_TRUE(flt_compare(CO_EQ, PT_IPV4NET, lhs4, v4net, 0, v4net_len));
+	EXPECT_TRUE(flt_compare(CO_EQ, PT_IPV6ADDR, v6addr, v6addr, 0, v6addr_len));
 }
