@@ -1,6 +1,5 @@
-# NOTE: it is UNSAFE to run ANY kind of script when using the pull_request_target trigger!
-# DO NOT TOUCH THIS FILE UNLESS THE TRIGGER IS CHANGED.
-# See warning in https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#pull_request_target.
+# This privileged workflow reads PR metadata only. Never check out or execute PR code.
+# https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
 
 name: Driver SCHEMA_VERSION checks
 on:
@@ -13,13 +12,16 @@ on:
       - 'driver/event_stats.h'
       - 'driver/syscall_*'
 
+permissions: {}
+
 jobs:
   paths-filter:
     runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
     outputs:
       driver_schema_changed: ${{ steps.filter.outputs.driver_schema }}
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
       id: filter
       with:
@@ -34,21 +36,32 @@ jobs:
     needs: paths-filter
     if: needs.paths-filter.outputs.driver_schema_changed == 'false'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - name: Check driver SCHEMA_VERSION
-        uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0.8.3.12.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          message: |
-            Please double check **driver/SCHEMA_VERSION** file. See [versioning](https://github.com/falcosecurity/libs/blob/master/driver/README.VERSION.md#schema-version-number).
+          script: |
+            const marker = '<!-- libs-driver-schema-version-check -->';
+            const body = [
+              marker,
+              'Please double check **driver/SCHEMA_VERSION** file. See [versioning](https://github.com/falcosecurity/libs/blob/master/driver/README.VERSION.md#schema-version-number).',
+              '',
+              '/hold',
+            ].join('\n');
+            const pr = {...context.repo, issue_number: context.payload.pull_request.number};
+            const comments = await github.paginate(github.rest.issues.listComments, pr);
+            const existing = comments.find(comment =>
+              comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(marker)
+            );
 
-            /hold
+            if (existing) {
+              await github.rest.issues.updateComment({...context.repo, comment_id: existing.id, body});
+            } else {
+              await github.rest.issues.createComment({...pr, body});
+            }
 
       - name: Trigger failure
         run: |
           echo Driver schema version likely needs to be bumped
-          cat ./driver/SCHEMA_VERSION
-          echo
           echo Please double check **driver/SCHEMA_VERSION** file.
           echo See: https://github.com/falcosecurity/libs/blob/master/driver/README.VERSION.md#schema-version-number.
           exit 1
