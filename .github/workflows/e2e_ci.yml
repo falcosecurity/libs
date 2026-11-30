@@ -12,8 +12,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   build-test-e2e:
+    permissions:
+      contents: read
     name: build-test-e2e-${{ matrix.arch }} 😇 (bundled_deps)
     runs-on: ${{ (matrix.arch == 'arm64' && 'ubuntu-24.04-arm') || 'ubuntu-24.04' }}
     strategy:
@@ -24,6 +28,7 @@ jobs:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install deps ⛓️
@@ -93,6 +98,8 @@ jobs:
           key: build-e2e-${{ matrix.arch }}-${{ github.run_id }}
 
   test-e2e:
+    permissions:
+      contents: read
     name: test-e2e-${{ matrix.arch }}-${{ matrix.driver.name }} 😇 (bundled_deps)
     needs: [build-test-e2e]
     runs-on: ${{ (matrix.arch == 'arm64' && 'ubuntu-24.04-arm') || 'ubuntu-24.04' }}
@@ -105,6 +112,7 @@ jobs:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Restore build

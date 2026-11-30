@@ -10,8 +10,11 @@ on:
   schedule:
     - cron: '0 8 * * *' # every day at 8am
 
+permissions: {}
+
 jobs:
   compute-latest-version:
+    permissions: {}
     outputs:
       latest_vers: ${{ steps.latest-version.outputs.latest_vers }}
     runs-on: 'ubuntu-24.04'
@@ -50,6 +53,8 @@ jobs:
           path: linux/dk.yaml
 
   build-latest-kernel-amd64:
+    permissions:
+      contents: read
     needs: 'compute-latest-version'
     outputs:
       build: ${{ steps.build.outcome }}
@@ -78,6 +83,8 @@ jobs:
           ./driverkit docker -c dk.yaml -l debug --timeout 300
 
   build-latest-kernel-arm64:
+    permissions:
+      contents: read
     needs: 'compute-latest-version'
     outputs:
       build: ${{ steps.build.outcome }}
@@ -106,6 +113,7 @@ jobs:
           ./driverkit docker -c dk.yaml -l debug --timeout 300
 
   badge-latest-kernel:
+    permissions: {}
     if: always() && github.event_name == 'schedule'
     runs-on: 'ubuntu-24.04'
     needs: [compute-latest-version,build-latest-kernel-amd64,build-latest-kernel-arm64]

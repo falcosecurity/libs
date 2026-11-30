@@ -8,8 +8,12 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   release-settings:
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     outputs:
       is_latest_drivers: ${{ steps.get_settings.outputs.is_latest_drivers }}
@@ -79,6 +83,8 @@ jobs:
     steps:
       - name: Clone repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Create release body file
         run: |
@@ -125,12 +131,12 @@ jobs:
           name: ${{ github.event.release.name }}
 
   kernel-tests-release:
+    permissions: {}
     needs: [release-settings]
     if: ${{ needs.release-settings.outputs.is_latest_drivers == 'true' }} # Only for latest drivers releases.
     uses: ./.github/workflows/reusable_kernel_tests.yaml
     with:
       libsversion: ${{ github.event.release.tag_name }}
-    secrets: inherit
 
   release-body-drivers:
     needs: [release-settings, kernel-tests-release]
@@ -142,6 +148,8 @@ jobs:
     steps:
       - name: Clone libs repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Create release body file
         run: |

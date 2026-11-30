@@ -13,8 +13,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   build-libs-linux:
+    permissions:
+      contents: read
     name: build-libs-linux-${{ matrix.arch }} 😁 (${{ matrix.name }})
     runs-on: ${{ (matrix.arch == 'arm64' && 'ubuntu-24.04-arm') || 'ubuntu-24.04' }}
     strategy:
@@ -43,6 +47,7 @@ jobs:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install cmake 🌊
@@ -99,12 +104,15 @@ jobs:
         run: .github/check-glibc-version.sh build/libsinsp/test/unit-test-libsinsp
 
   libscap-fuzz-smoke:
+    permissions:
+      contents: read
     name: libscap-fuzz-smoke
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Libs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install deps
@@ -148,6 +156,8 @@ jobs:
             -max_total_time=15
 
   build-libs-linux-amd64-cross-arm64:
+    permissions:
+      contents: read
     name: build-libs-linux-amd64-cross-arm64 (bundled_deps)
     runs-on: ubuntu-24.04
     steps:
@@ -162,6 +172,7 @@ jobs:
       - name: Checkout Libs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install cmake
@@ -198,6 +209,8 @@ jobs:
           readelf -h build-cross-arm64/libscap/examples/01-open/scap-open | grep 'Machine:.*AArch64'
 
   build-libs-linux-amd64-static:
+    permissions:
+      contents: read
     name: build-libs-linux-amd64-static 🎃
     runs-on: ubuntu-24.04
     container:
@@ -210,6 +223,7 @@ jobs:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install bpftool 🐝
@@ -234,12 +248,15 @@ jobs:
           cmake --build build --target run-unit-tests --parallel $(nproc)
 
   build-shared-libs-linux-amd64:
+    permissions:
+      contents: read
     name: build-shared-libs-linux-amd64 🧐
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install deps ⛓️
@@ -277,6 +294,8 @@ jobs:
           ./sinsp-example -h
 
   build-libs-others-amd64:
+    permissions:
+      contents: read
     name: build-libs-others-amd64 😨
     strategy:
       fail-fast: false
@@ -290,6 +309,7 @@ jobs:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Build and test 🏗️🧪
@@ -301,12 +321,15 @@ jobs:
           cmake --build . --config Release --parallel 4 && make run-unit-tests || libsinsp\test\Release\unit-test-libsinsp.exe
 
   build-shared-libs-macos-amd64:
+    permissions:
+      contents: read
     name: build-shared-libs-macos-amd64 😨
     runs-on: macos-latest
     steps:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install deps ⛓️
@@ -344,12 +367,15 @@ jobs:
 
   # This job checks that a bundled deps of libs is as static as possible
   test-libs-static:
+    permissions:
+      contents: read
     name: test-libs-static (bundled_deps)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install deps ⛓️
@@ -392,14 +418,17 @@ jobs:
           diff -u expected_ldd_out.txt ldd_out.txt
 
   run-e2e-tests-amd64:
+    permissions:
+      contents: read
     uses: ./.github/workflows/reusable_e2e_tests.yaml
     with:
       libsrepo: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
       libsversion: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-    secrets: inherit
 
 
   build-libs-emscripten:
+    permissions:
+      contents: read
     name: build-libs-emscripten 🧐
     runs-on: ubuntu-22.04
     steps:
@@ -411,6 +440,7 @@ jobs:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install cmake 🌊
@@ -424,12 +454,15 @@ jobs:
 
 
   build-libs-clang:
+    permissions:
+      contents: read
     name: build-libs-clang 🔔
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install deps ⛓️

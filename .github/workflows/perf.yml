@@ -8,16 +8,24 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-perf
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   perf-libs-linux-amd64:
+    permissions:
+      actions: read
+      contents: read
     runs-on: [ "self-hosted", "linux", "X64" ]
     steps:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Checkout Google benchmark ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: 'google/benchmark'
           ref: '6a8dee95ae1151142fe4be94482cdfd11b7111bd' # Temporary solution, not released yet.
           path: google-benchmark/

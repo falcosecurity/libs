@@ -30,8 +30,11 @@ concurrency:
   group: kernel-tests
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   test-kernels:
+    permissions: {}
     strategy:
       fail-fast: false
       matrix:
