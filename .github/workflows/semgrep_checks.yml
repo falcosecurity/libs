@@ -6,8 +6,12 @@ on:
       - 'release/**'
       - 'maintainers/**'
 
+permissions: {}
+
 jobs:
   insecure-api:
+    permissions:
+      contents: read
     name: check-insecure-api
     runs-on: ubuntu-24.04
     container:
@@ -16,6 +20,7 @@ jobs:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Scan PR for insecure API usage 🕵️
         run: |
@@ -26,6 +31,8 @@ jobs:
             --config=./semgrep/insecure-api
 
   absolute-include-paths:
+    permissions:
+      contents: read
     name: check-absolute-include-paths
     runs-on: ubuntu-24.04
     container:
@@ -34,6 +41,7 @@ jobs:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Scan PR for libs relateive include paths 🕵️
         run: |

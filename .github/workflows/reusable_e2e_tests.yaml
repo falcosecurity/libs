@@ -29,8 +29,12 @@ on:
         required: false
         default: 'falcosecurity/libs'
 
+permissions: {}
+
 jobs:
   test-e2e:
+    permissions:
+      contents: read
     if: inputs.test-docker || inputs.test-podman
     strategy:
       fail-fast: false
@@ -70,6 +74,7 @@ jobs:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
           repository: ${{ inputs.libsrepo }}
           ref: ${{ inputs.libsversion }}

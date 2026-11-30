@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: '0 2 1 * *'
 
+permissions: {}
+
 jobs:
   update-syscalls:
     permissions:
@@ -15,11 +17,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: master
           path: libs
 
       - name: Bump syscalls
-        uses: falcosecurity/syscalls-bumper@main # should be pointing to main
+        uses: falcosecurity/syscalls-bumper@5fce6bed39f1b5b64bf8ea77a7a745f5c0573f09 # main
         with:
           repo-root: ${{ github.workspace }}/libs
 

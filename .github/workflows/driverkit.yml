@@ -4,8 +4,11 @@ on:
     paths:
       - 'driver/**'
 
+permissions: {}
+
 jobs:
   build-drivers:
+    permissions: {}
     strategy:
       matrix:
         name: [linux-3.x, linux-4.x, linux-5.x, linux-6.x]
@@ -36,6 +39,7 @@ jobs:
           driverkit docker --kernelrelease ${{ matrix.kernelrelease }} --target ${{ matrix.target }} --output-module /tmp/libs.ko --driverversion $GITHUB_SHA --loglevel debug --kernelurls ${{ matrix.kernelurls }}
 
   build-drivers-arm64:
+    permissions: {}
     strategy:
       matrix:
         name: [linux-4.x, linux-5.x, linux-6.x]

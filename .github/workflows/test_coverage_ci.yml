@@ -10,14 +10,19 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   unit-test-libsinsp-coverage:
+    permissions:
+      contents: read
     name: unit-test-libsinsp-coverage 🧐
     runs-on: 'ubuntu-24.04'
     steps:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install deps ⛓️

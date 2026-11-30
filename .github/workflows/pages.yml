@@ -3,10 +3,7 @@ on:
   push:
     branches: [master]
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
@@ -14,14 +11,18 @@ concurrency:
 
 jobs:
   kernel-tests-master:
+    permissions: {}
     uses: ./.github/workflows/reusable_kernel_tests.yaml
-    secrets: inherit
 
   perf-libs-master:
+    permissions:
+      contents: read
     runs-on: [ "self-hosted", "linux", "X64" ]
     steps:
       - name: Checkout Libs ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run perf
         id: perf
@@ -43,6 +44,7 @@ jobs:
       - name: Checkout Flamegraph ⤵️
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: 'brendangregg/FlameGraph'
           path: flamegraph
           ref: master
@@ -79,6 +81,10 @@ jobs:
           if-no-files-found: error
 
   deploy-pages:
+    permissions:
+      contents: read
+      id-token: write
+      pages: write
     needs: [kernel-tests-master,perf-libs-master]
     environment:
       name: github-pages
@@ -86,6 +92,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Download matrix X64
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
