@@ -607,7 +607,7 @@ void sinsp_threadinfo::set_cgroups(const std::vector<std::string>& cgroups) {
 		tmp_cgroups.emplace_back(subsys, cgroup);
 	}
 
-	m_cgroups = tmp_cgroups;
+	m_cgroups = std::move(tmp_cgroups);
 }
 
 void sinsp_threadinfo::set_cgroups(const cgroups_t& cgroups) {
