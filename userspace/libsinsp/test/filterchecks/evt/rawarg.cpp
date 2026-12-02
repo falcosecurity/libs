@@ -441,6 +441,7 @@ TEST_F(sinsp_with_test_input, EVT_FILTER_rawarg_output_all_param_types) {
 		Json::Value root;
 		Json::Reader reader;
 		EXPECT_TRUE(reader.parse(output, root)) << output;
+		EXPECT_TRUE(root.isMember(field)) << output;
 		return root[field];
 	};
 
