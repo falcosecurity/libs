@@ -246,6 +246,7 @@ clean_percpu_ring_buffers:
 
 	if(g_state.rb_manager) {
 		ring_buffer__free(g_state.rb_manager);
+		g_state.rb_manager = NULL;
 	}
 	return last_errno;
 }
