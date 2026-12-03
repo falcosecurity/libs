@@ -1094,7 +1094,7 @@ void sinsp_thread_manager::dump_threads_to_file(scap_dumper_t* dumper) {
 		int argscnt, envscnt, cgroupscnt;
 		std::string argsrem, envsrem, cgroupsrem;
 		uint32_t entrylen = 0;
-		const auto& cg = tinfo.cgroups();
+		const auto& cg = tinfo.cgroups_view();
 
 		memset(&sctinfo, 0, sizeof(scap_threadinfo));
 
