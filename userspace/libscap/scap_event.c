@@ -677,6 +677,7 @@ int get_exit_event_fd_location(ppm_event_code etype) {
 	case PPME_SYSCALL_NEWFSTATAT_X:
 	case PPME_SYSCALL_FCHOWNAT_X:
 	case PPME_SYSCALL_FCHMODAT_X:
+	case PPME_SYSCALL_FCHMODAT2_X:
 	case PPME_SYSCALL_MKDIRAT_X:
 	case PPME_SYSCALL_UNLINKAT_2_X:
 	case PPME_SYSCALL_MKNODAT_X:
