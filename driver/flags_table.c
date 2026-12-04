@@ -541,7 +541,7 @@ const struct ppm_name_value chmod_mode[] = {
 };
 
 const struct ppm_name_value fchownat_flags[] = {
-        {"AT_SYMLINK_NOFOLLOW", PPM_AT_SYMLINK_FOLLOW},
+        {"AT_SYMLINK_NOFOLLOW", PPM_AT_SYMLINK_NOFOLLOW},
         {"AT_EMPTY_PATH", PPM_AT_EMPTY_PATH},
         {0, 0},
 };
