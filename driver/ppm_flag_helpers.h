@@ -1901,6 +1901,20 @@ static __always_inline uint32_t fchownat_flags_to_scap(unsigned long flags) {
 	return res;
 }
 
+static __always_inline uint32_t fchmodat2_flags_to_scap(unsigned long flags) {
+	uint32_t res = 0;
+
+	if(flags & AT_SYMLINK_NOFOLLOW)
+		res |= PPM_AT_SYMLINK_NOFOLLOW;
+
+#ifdef AT_EMPTY_PATH
+	if(flags & AT_EMPTY_PATH)
+		res |= PPM_AT_EMPTY_PATH;
+#endif
+
+	return res;
+}
+
 static __always_inline uint64_t capabilities_to_scap(unsigned long caps) {
 	uint64_t res = 0;
 

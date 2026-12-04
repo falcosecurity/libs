@@ -2952,6 +2952,16 @@ const struct ppm_event_info g_event_info[] = {
                   {"arg3", PT_DYN, PF_DEC, keyctl_dynamic_param, PPM_KEYCTL_IDX_MAX},
                   {"arg4", PT_DYN, PF_DEC, keyctl_dynamic_param, PPM_KEYCTL_IDX_MAX},
                   {"arg5", PT_DYN, PF_DEC, keyctl_dynamic_param, PPM_KEYCTL_IDX_MAX}}},
+        [PPME_SYSCALL_FCHMODAT2_E] = {"NA", EC_UNKNOWN, EF_UNUSED, 0},
+        [PPME_SYSCALL_FCHMODAT2_X] = {"fchmodat2",
+                                      EC_FILE | EC_SYSCALL,
+                                      EF_USES_FD,
+                                      5,
+                                      {{"res", PT_ERRNO, PF_DEC},
+                                       {"dirfd", PT_FD, PF_DEC},
+                                       {"filename", PT_FSRELPATH, PF_NA, DIRFD_PARAM(1)},
+                                       {"mode", PT_MODE, PF_OCT, chmod_mode},
+                                       {"flags", PT_FLAGS32, PF_HEX, fchmodat2_flags}}},
 };
 #pragma GCC diagnostic pop
 

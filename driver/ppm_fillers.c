@@ -7182,6 +7182,44 @@ int f_sys_fchmodat_x(struct event_filler_arguments *args) {
 	return add_sentinel(args);
 }
 
+int f_sys_fchmodat2_x(struct event_filler_arguments *args) {
+	unsigned long val = 0;
+	int res = 0;
+	int64_t retval = 0;
+	int32_t dirfd = 0;
+
+	/* Parameter 1: res (type: PT_ERRNO) */
+	retval = (int64_t)syscall_get_return_value(current, args->regs);
+	res = val_to_ring(args, retval, 0, false, 0);
+	CHECK_RES(res);
+
+	/* Parameter 2: dirfd (type: PT_FD) */
+	syscall_get_arguments_deprecated(args, 0, 1, &val);
+	dirfd = (int32_t)val;
+	if(dirfd == AT_FDCWD) {
+		dirfd = PPM_AT_FDCWD;
+	}
+	res = val_to_ring(args, (int64_t)dirfd, 0, false, 0);
+	CHECK_RES(res);
+
+	/* Parameter 3: filename (type: PT_FSRELPATH) */
+	syscall_get_arguments_deprecated(args, 1, 1, &val);
+	res = val_to_ring(args, val, 0, true, 0);
+	CHECK_RES(res);
+
+	/* Parameter 4: mode (type: PT_MODE) */
+	syscall_get_arguments_deprecated(args, 2, 1, &val);
+	res = val_to_ring(args, chmod_mode_to_scap(val), 0, false, 0);
+	CHECK_RES(res);
+
+	/* Parameter 5: flags (type: PT_FLAGS32) */
+	syscall_get_arguments_deprecated(args, 3, 1, &val);
+	res = val_to_ring(args, fchmodat2_flags_to_scap(val), 0, false, 0);
+	CHECK_RES(res);
+
+	return add_sentinel(args);
+}
+
 int f_sys_chmod_x(struct event_filler_arguments *args) {
 	unsigned long val;
 	int res;
