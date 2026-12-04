@@ -111,6 +111,42 @@ TEST_F(sinsp_with_test_input, EVT_FILTER_cmd_str) {
 	ASSERT_EQ(get_field_as_string(evt, "evt.arg.cmd"), "BPF_PROG_LOAD");
 }
 
+TEST_F(sinsp_with_test_input, EVT_FILTER_fchownat_flags_str) {
+	add_default_init_thread();
+
+	open_inspector();
+
+	int64_t res = 0;
+	int64_t dirfd = PPM_AT_FDCWD;
+	const char* pathname = "/tmp/link";
+	uint32_t uid = 0;
+	uint32_t gid = 0;
+
+	sinsp_evt* evt = add_event_advance_ts(increasing_ts(),
+	                                      INIT_TID,
+	                                      PPME_SYSCALL_FCHOWNAT_X,
+	                                      6,
+	                                      res,
+	                                      dirfd,
+	                                      pathname,
+	                                      uid,
+	                                      gid,
+	                                      (uint32_t)PPM_AT_SYMLINK_NOFOLLOW);
+	ASSERT_EQ(get_field_as_string(evt, "evt.arg.flags"), "AT_SYMLINK_NOFOLLOW");
+
+	evt = add_event_advance_ts(increasing_ts(),
+	                           INIT_TID,
+	                           PPME_SYSCALL_FCHOWNAT_X,
+	                           6,
+	                           res,
+	                           dirfd,
+	                           pathname,
+	                           uid,
+	                           gid,
+	                           (uint32_t)(PPM_AT_SYMLINK_NOFOLLOW | PPM_AT_EMPTY_PATH));
+	ASSERT_EQ(get_field_as_string(evt, "evt.arg.flags"), "AT_SYMLINK_NOFOLLOW|AT_EMPTY_PATH");
+}
+
 TEST_F(sinsp_with_test_input, EVT_FILTER_check_evt_arg_uid) {
 	add_default_init_thread();
 	open_inspector();

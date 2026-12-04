@@ -1888,9 +1888,9 @@ static __always_inline uint32_t umount2_flags_to_scap(int flags) {
 static __always_inline uint32_t fchownat_flags_to_scap(unsigned long flags) {
 	uint32_t res = 0;
 
-#ifdef AT_SYMLINK_FOLLOW
-	if(flags & AT_SYMLINK_FOLLOW)
-		res |= PPM_AT_SYMLINK_FOLLOW;
+#ifdef AT_SYMLINK_NOFOLLOW
+	if(flags & AT_SYMLINK_NOFOLLOW)
+		res |= PPM_AT_SYMLINK_NOFOLLOW;
 #endif
 
 #ifdef AT_EMPTY_PATH
