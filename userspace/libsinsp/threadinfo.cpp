@@ -491,34 +491,42 @@ void sinsp_threadinfo::procfs_metadata_cache::init(sinsp_threadinfo& thread,
                                                    bool can_load_env_from_proc) {
 	const std::string_view raw_cgroups(pinfo.cgroups.path, pinfo.cgroups.len);
 	const std::string_view raw_args(pinfo.args, pinfo.args_len);
-	if(m_seeded && m_pid == pinfo.pid) {
-		const bool same_args = m_command && raw_args == m_raw_args;
-		thread.init(pinfo,
-		            can_load_env_from_proc,
-		            m_cgroups && raw_cgroups == m_raw_cgroups ? &m_cgroups : nullptr,
-		            same_args ? &m_command : nullptr,
-		            same_args && m_comm == pinfo.comm);
+	if(!m_seeded || m_pid != pinfo.pid) {
+		thread.init(pinfo, can_load_env_from_proc);
+		m_pid = pinfo.pid;
+		m_seeded = true;
+		m_has_matching_args = false;
+		m_has_matching_cgroups = false;
+		m_cgroups.reset();
+		m_command.reset();
+		m_raw_cgroups.assign(thread.m_cgroups.empty() ? std::string_view{} : raw_cgroups);
+		m_raw_args.assign(thread.m_args.empty() ? std::string_view{} : raw_args);
 		return;
 	}
 
-	thread.init(pinfo, can_load_env_from_proc);
-	m_pid = pinfo.pid;
-	m_seeded = true;
-	m_cgroups.reset();
-	if(!thread.m_cgroups.empty()) {
-		m_raw_cgroups.assign(raw_cgroups);
+	// Keep the first thread private so execve can reuse the leader's storage. A lone
+	// matching worker also stays private because there is no peer to share with.
+	const bool same_cgroups = !m_raw_cgroups.empty() && raw_cgroups == m_raw_cgroups;
+	const bool same_args = !m_raw_args.empty() && raw_args == m_raw_args;
+	const bool use_shared_command = same_args && m_command;
+	thread.init(pinfo,
+	            can_load_env_from_proc,
+	            same_cgroups && m_cgroups ? &m_cgroups : nullptr,
+	            use_shared_command ? &m_command : nullptr,
+	            use_shared_command && m_comm == pinfo.comm);
+	if(same_cgroups && m_has_matching_cgroups && !m_cgroups && !thread.m_cgroups.empty()) {
 		m_cgroups = std::make_shared<const cgroups_t>(std::move(thread.m_cgroups));
 		thread.m_shared_procfs_cgroups = m_cgroups;
 	}
-	m_command.reset();
-	if(!thread.m_args.empty()) {
-		m_raw_args.assign(raw_args);
+	if(same_args && m_has_matching_args && !m_command && !thread.m_args.empty()) {
 		m_comm = thread.m_comm;
 		m_command = std::make_shared<const procfs_command>(
 		        procfs_command{std::move(thread.m_args), std::move(thread.m_cmd_line)});
 		thread.m_shared_procfs_command = m_command;
 		thread.m_use_shared_command_line = true;
 	}
+	m_has_matching_cgroups |= same_cgroups;
+	m_has_matching_args |= same_args;
 }
 
 std::string sinsp_threadinfo::get_comm() const {
@@ -538,11 +546,58 @@ void sinsp_threadinfo::set_args(const char* args, size_t len) {
 		len--;
 	}
 
-	set_args(sinsp_split({args, len}, '\0'));
+	if(len == 0) {
+		m_args.clear();
+		if(m_shared_procfs_command) {
+			m_shared_procfs_command.reset();
+			m_use_shared_command_line = false;
+		}
+		m_cmd_line = m_comm;
+		return;
+	}
+
+	auto decoded = sinsp_split({args, len}, '\0');
+	if(decoded.size() != decoded.capacity()) {
+		// Avoid retaining unused slots from the temporary decoder.
+		set_args(decoded);
+		return;
+	}
+
+	m_args = std::move(decoded);
+	if(m_shared_procfs_command) {
+		replace_shared_command();
+		return;
+	}
+	build_command_line(m_args);
 }
 
 void sinsp_threadinfo::set_args(const std::vector<std::string>& args) {
 	m_args = args;
+	if(m_shared_procfs_command) {
+		replace_shared_command();
+		return;
+	}
+	build_command_line(m_args);
+}
+
+void sinsp_threadinfo::set_args(std::vector<std::string>&& args) {
+	if(!m_shared_procfs_command) {
+		set_args(args);
+		return;
+	}
+
+	m_args = std::move(args);
+	replace_shared_command();
+}
+
+void sinsp_threadinfo::replace_shared_command() {
+	if(m_use_shared_command_line && !m_comm.empty()) {
+		size_t length = m_comm.size();
+		for(const auto& arg : m_args) {
+			length += 1 + arg.size();
+		}
+		m_cmd_line.reserve(length);
+	}
 	m_shared_procfs_command.reset();
 	m_use_shared_command_line = false;
 	build_command_line(m_args);
@@ -563,10 +618,10 @@ void sinsp_threadinfo::materialize_args() const {
 }
 
 void sinsp_threadinfo::build_command_line(const std::vector<std::string>& args) {
-	m_cmd_line = get_comm();
+	m_cmd_line = m_comm;
 	if(!m_cmd_line.empty()) {
 		for(const auto& arg : args) {
-			m_cmd_line += " ";
+			m_cmd_line.push_back(' ');
 			m_cmd_line += arg;
 		}
 	}
@@ -702,12 +757,16 @@ void sinsp_threadinfo::set_cgroups(const std::vector<std::string>& cgroups) {
 	}
 
 	m_cgroups = std::move(tmp_cgroups);
-	m_shared_procfs_cgroups.reset();
+	if(m_shared_procfs_cgroups) {
+		m_shared_procfs_cgroups.reset();
+	}
 }
 
 void sinsp_threadinfo::set_cgroups(const cgroups_t& cgroups) {
 	m_cgroups = cgroups;
-	m_shared_procfs_cgroups.reset();
+	if(m_shared_procfs_cgroups) {
+		m_shared_procfs_cgroups.reset();
+	}
 }
 
 sinsp_fdinfo* sinsp_threadinfo::add_fd(int64_t fd, std::shared_ptr<sinsp_fdinfo>&& fdinfo) {

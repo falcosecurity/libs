@@ -1495,7 +1495,8 @@ void sinsp_parser::parse_execve_exit(sinsp_evt &evt, sinsp_parser_verdict &verdi
 	}
 
 	// Set the command arguments.
-	evt.get_tinfo()->set_args(evt.get_param(2)->as<std::vector<std::string>>());
+	const auto [args_data, args_len] = evt.get_param(2)->data_and_len_with_legacy_null_encoding();
+	evt.get_tinfo()->set_args(args_data, args_len);
 
 	// Set the pid.
 	evt.get_tinfo()->m_pid = evt.get_param(4)->as<uint64_t>();
