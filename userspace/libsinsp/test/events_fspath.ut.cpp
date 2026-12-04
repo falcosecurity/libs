@@ -198,6 +198,7 @@ protected:
 		case PPME_SYSCALL_OPENAT_2_X:
 		case PPME_SYSCALL_OPENAT2_X:
 		case PPME_SYSCALL_FCHMODAT_X:
+		case PPME_SYSCALL_FCHMODAT2_X:
 		case PPME_SYSCALL_FCHOWNAT_X:
 		case PPME_SYSCALL_UNLINKAT_2_X: {
 			// pass PPM_O_DIRECTORY since we are creating a folder!
@@ -497,6 +498,41 @@ TEST_F(fspath, fchmodat_relative_nopath) {
 	               evt_dirfd,
 	               rel_filename_nopath,
 	               mode);
+}
+
+TEST_F(fspath, fchmodat2) {
+	uint32_t fchmodat2_flags = PPM_AT_SYMLINK_NOFOLLOW;
+
+	test_exit_path(resolved_filename,
+	               filename,
+	               PPME_SYSCALL_FCHMODAT2_X,
+	               5,
+	               res,
+	               evt_dirfd,
+	               filename,
+	               mode,
+	               fchmodat2_flags);
+	test_failed_exit(PPME_SYSCALL_FCHMODAT2_X,
+	                 5,
+	                 failed_res,
+	                 evt_dirfd,
+	                 filename,
+	                 mode,
+	                 fchmodat2_flags);
+}
+
+TEST_F(fspath, fchmodat2_relative) {
+	uint32_t fchmodat2_flags = PPM_AT_SYMLINK_NOFOLLOW;
+
+	test_exit_path(resolved_rel_name,
+	               rel_name,
+	               PPME_SYSCALL_FCHMODAT2_X,
+	               5,
+	               res,
+	               evt_dirfd,
+	               rel_name,
+	               mode,
+	               fchmodat2_flags);
 }
 
 TEST_F(fspath, chmod) {

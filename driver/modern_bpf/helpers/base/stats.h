@@ -47,6 +47,7 @@ static __always_inline void compute_event_types_stats(uint16_t event_type,
 	case PPME_SYSCALL_CHMOD_X:
 	case PPME_SYSCALL_FCHMOD_X:
 	case PPME_SYSCALL_FCHMODAT_X:
+	case PPME_SYSCALL_FCHMODAT2_X:
 	case PPME_SYSCALL_CHOWN_X:
 	case PPME_SYSCALL_LCHOWN_X:
 	case PPME_SYSCALL_FCHOWN_X:

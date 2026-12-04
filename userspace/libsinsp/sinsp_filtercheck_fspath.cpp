@@ -173,6 +173,9 @@ void sinsp_filter_check_fspath::create_fspath_checks() {
 	m_path_checks->emplace(PPME_SYSCALL_FCHMODAT_X, evt_arg_filename);
 	m_success_checks->emplace(PPME_SYSCALL_FCHMODAT_X, evt_arg_res_eq_0);
 
+	m_path_checks->emplace(PPME_SYSCALL_FCHMODAT2_X, evt_arg_filename);
+	m_success_checks->emplace(PPME_SYSCALL_FCHMODAT2_X, evt_arg_res_eq_0);
+
 	m_path_checks->emplace(PPME_SYSCALL_CHMOD_X, evt_arg_filename);
 	m_success_checks->emplace(PPME_SYSCALL_CHMOD_X, evt_arg_res_eq_0);
 
@@ -344,6 +347,7 @@ uint8_t* sinsp_filter_check_fspath::extract_single(sinsp_evt* evt, uint32_t* len
 			case PPME_SYSCALL_NEWFSTATAT_X:
 			case PPME_SYSCALL_FCHOWNAT_X:
 			case PPME_SYSCALL_FCHMODAT_X:
+			case PPME_SYSCALL_FCHMODAT2_X:
 			case PPME_SYSCALL_MKDIRAT_X:
 			case PPME_SYSCALL_UNLINKAT_2_X:
 			case PPME_SYSCALL_MKNODAT_X:

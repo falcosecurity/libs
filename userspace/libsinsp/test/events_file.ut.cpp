@@ -776,6 +776,48 @@ TEST_F(sinsp_with_test_input, fchmod) {
 	ASSERT_EQ(get_field_as_string(evt, "fd.num"), "3");
 }
 
+// fchmodat2() is fchmodat() with an additional flags argument: its event must expose the
+// same path, mode and dirfd information, so that rules can match it like fchmodat.
+TEST_F(sinsp_with_test_input, fchmodat2) {
+	add_default_init_thread();
+	open_inspector();
+
+	constexpr int64_t dirfd = 5;
+	const std::string dir_name = "/tmp/dir";
+	const std::string file_name = dir_name + "/file.txt";
+
+	// A directory fd for the relative path to resolve against.
+	add_event_advance_ts(increasing_ts(),
+	                     1,
+	                     PPME_SYSCALL_OPENAT2_X,
+	                     8,
+	                     dirfd,
+	                     (int64_t)PPM_AT_FDCWD,
+	                     dir_name.c_str(),
+	                     (uint32_t)(PPM_O_RDONLY | PPM_O_DIRECTORY),
+	                     (uint32_t)0,
+	                     (uint32_t)0,
+	                     (uint32_t)0,
+	                     (uint64_t)0);
+
+	auto evt =
+	        add_event_advance_ts(increasing_ts(),
+	                             1,
+	                             PPME_SYSCALL_FCHMODAT2_X,
+	                             5,
+	                             (int64_t)0,
+	                             dirfd,
+	                             "file.txt",
+	                             (uint32_t)(PPM_S_ISUID | PPM_S_IRUSR | PPM_S_IWUSR | PPM_S_IXUSR),
+	                             (uint32_t)PPM_AT_SYMLINK_NOFOLLOW);
+	ASSERT_EQ(get_field_as_string(evt, "evt.type"), "fchmodat2");
+	ASSERT_EQ(get_field_as_string(evt, "evt.arg.flags"), "AT_SYMLINK_NOFOLLOW");
+	ASSERT_TRUE(eval_filter(evt, "evt.arg.mode contains S_ISUID"));
+	ASSERT_EQ(get_field_as_string(evt, "evt.abspath"), file_name);
+	ASSERT_EQ(get_field_as_string(evt, "fd.name"), dir_name);
+	ASSERT_EQ(get_field_as_string(evt, "fs.path.name"), file_name);
+}
+
 TEST_F(sinsp_with_test_input, fchown) {
 	add_default_init_thread();
 	open_inspector();
