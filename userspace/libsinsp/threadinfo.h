@@ -392,7 +392,7 @@ private:
 	mutable std::vector<std::string> m_args;
 
 public:
-	std::vector<std::string> m_env;   ///< Environment variables
+	std::vector<std::string> m_env;  ///< Environment variables
 
 private:
 	mutable cgroups_t m_cgroups;
