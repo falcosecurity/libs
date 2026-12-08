@@ -19,6 +19,7 @@ int BPF_PROG(pread64_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_PREAD_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -40,7 +41,7 @@ int BPF_PROG(pread64_x, struct pt_regs *regs, long ret) {
 		}
 
 		/* Parameter 2: data (type: PT_BYTEBUF) */
-		unsigned long data_ptr = extract__syscall_argument(regs, 1);
+		unsigned long data_ptr = extract__syscall_argument_direct(regs, 1, is_ia32);
 		auxmap__store_bytebuf_param(auxmap, data_ptr, snaplen, USER);
 	} else {
 		/* Parameter 2: data (type: PT_BYTEBUF) */
@@ -48,15 +49,15 @@ int BPF_PROG(pread64_x, struct pt_regs *regs, long ret) {
 	}
 
 	/* Parameter 3: fd (type: PT_FD) */
-	int32_t fd = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t fd = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	auxmap__store_s64_param(auxmap, (int64_t)fd);
 
 	/* Parameter 4: size (type: PT_UINT32) */
-	uint32_t size = (uint32_t)extract__syscall_argument(regs, 2);
+	uint32_t size = (uint32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_u32_param(auxmap, (uint32_t)size);
 
 	/* Parameter 5: pos (type: PT_UINT64) */
-	uint64_t pos = (uint64_t)extract__syscall_argument(regs, 3);
+	uint64_t pos = (uint64_t)extract__syscall_argument_direct(regs, 3, is_ia32);
 	auxmap__store_u64_param(auxmap, pos);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

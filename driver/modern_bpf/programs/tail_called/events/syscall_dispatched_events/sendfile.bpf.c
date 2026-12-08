@@ -18,6 +18,7 @@ int BPF_PROG(sendfile_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,20 +27,20 @@ int BPF_PROG(sendfile_x, struct pt_regs *regs, long ret) {
 
 	/* Parameter 2: offset (type: PT_UINT64) */
 	unsigned long offset = 0;
-	unsigned long offset_pointer = extract__syscall_argument(regs, 2);
+	unsigned long offset_pointer = extract__syscall_argument_direct(regs, 2, is_ia32);
 	bpf_probe_read_user((void *)&offset, sizeof(offset), (void *)offset_pointer);
 	ringbuf__store_u64(&ringbuf, offset);
 
 	/* Parameter 3: out_fd (type: PT_FD) */
-	int64_t out_fd = (int64_t)(int32_t)extract__syscall_argument(regs, 0);
+	int64_t out_fd = (int64_t)(int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_s64(&ringbuf, out_fd);
 
 	/* Parameter 4: in_fd (type: PT_FD) */
-	int64_t in_fd = (int64_t)(int32_t)extract__syscall_argument(regs, 1);
+	int64_t in_fd = (int64_t)(int32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 	ringbuf__store_s64(&ringbuf, in_fd);
 
 	/* Parameter 5: size (type: PT_UINT64) */
-	uint64_t size = extract__syscall_argument(regs, 3);
+	uint64_t size = extract__syscall_argument_direct(regs, 3, is_ia32);
 	ringbuf__store_u64(&ringbuf, size);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

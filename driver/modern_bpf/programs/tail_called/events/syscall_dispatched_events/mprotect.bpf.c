@@ -18,6 +18,7 @@ int BPF_PROG(mprotect_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,15 +26,15 @@ int BPF_PROG(mprotect_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, ret);
 
 	/* Parameter 2: addr (type: PT_UINT64) */
-	uint64_t addr = extract__syscall_argument(regs, 0);
+	uint64_t addr = extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_u64(&ringbuf, addr);
 
 	/* Parameter 3: length (type: PT_UINT64) */
-	uint64_t length = extract__syscall_argument(regs, 1);
+	uint64_t length = extract__syscall_argument_direct(regs, 1, is_ia32);
 	ringbuf__store_u64(&ringbuf, length);
 
 	/* Parameter 4: prot (type: PT_FLAGS32) */
-	uint32_t flags = extract__syscall_argument(regs, 2);
+	uint32_t flags = extract__syscall_argument_direct(regs, 2, is_ia32);
 	ringbuf__store_u32(&ringbuf, prot_flags_to_scap(flags));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

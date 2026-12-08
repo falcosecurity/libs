@@ -18,6 +18,7 @@ int BPF_PROG(ppoll_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_PPOLL_X);
+	bool is_ia32 = bpf_in_ia32_syscall();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,16 +26,16 @@ int BPF_PROG(ppoll_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Get the `fds_pointer` and the number of `fds` from the syscall arguments */
-	unsigned long fds_pointer = extract__syscall_argument(regs, 0);
-	uint32_t nfds = (uint32_t)extract__syscall_argument(regs, 1);
+	unsigned long fds_pointer = extract__syscall_argument_direct(regs, 0, is_ia32);
+	uint32_t nfds = (uint32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 
 	/* Parameter 2: fds (type: PT_FDLIST) */
 	auxmap__store_fdlist_param(auxmap, fds_pointer, nfds, RETURNED_EVENTS);
 
 	/* Parameter 3: timeout (type: PT_RELTIME) */
 	uint64_t nanosec = 0;
-	unsigned long ts_pointer = extract__syscall_argument(regs, 2);
-	if(!bpf_in_ia32_syscall()) {
+	unsigned long ts_pointer = extract__syscall_argument_direct(regs, 2, is_ia32);
+	if(!is_ia32) {
 		if(bpf_core_type_exists(struct __kernel_timespec)) {
 			struct __kernel_timespec ts = {0};
 			bpf_probe_read_user(&ts,
@@ -55,7 +56,7 @@ int BPF_PROG(ppoll_x, struct pt_regs *regs, long ret) {
 
 	/* Parameter 4: sigmask (type: PT_SIGSET) */
 	long unsigned int sigmask[1] = {0};
-	unsigned long sigmask_pointer = extract__syscall_argument(regs, 3);
+	unsigned long sigmask_pointer = extract__syscall_argument_direct(regs, 3, is_ia32);
 	if(bpf_probe_read_user(&sigmask, sizeof(sigmask), (void *)sigmask_pointer)) {
 		/* In case of invalid pointer, return 0 */
 		auxmap__store_u32_param(auxmap, (uint32_t)0);

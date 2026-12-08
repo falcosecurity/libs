@@ -18,6 +18,7 @@ int BPF_PROG(flock_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,11 +26,11 @@ int BPF_PROG(flock_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, ret);
 
 	/* Parameter 2: fd (type: PT_FD) */
-	int64_t fd = (int64_t)(int32_t)extract__syscall_argument(regs, 0);
+	int64_t fd = (int64_t)(int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_s64(&ringbuf, fd);
 
 	/* Parameter 3: operation (type: PT_FLAGS32) */
-	unsigned long operation = extract__syscall_argument(regs, 1);
+	unsigned long operation = extract__syscall_argument_direct(regs, 1, is_ia32);
 	ringbuf__store_u32(&ringbuf, flock_flags_to_scap((int)operation));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

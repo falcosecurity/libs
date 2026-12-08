@@ -19,6 +19,7 @@ int BPF_PROG(pwritev_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_PWRITEV_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -40,21 +41,21 @@ int BPF_PROG(pwritev_x, struct pt_regs *regs, long ret) {
 		snaplen = ret;
 	}
 
-	unsigned long iov_pointer = extract__syscall_argument(regs, 1);
-	unsigned long iov_cnt = extract__syscall_argument(regs, 2);
+	unsigned long iov_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
+	unsigned long iov_cnt = extract__syscall_argument_direct(regs, 2, is_ia32);
 
 	/* Parameter 2: data (type: PT_BYTEBUF) */
 	auxmap__store_iovec_data_param(auxmap, iov_pointer, iov_cnt, snaplen);
 
 	/* Parameter 3: fd (type: PT_FD) */
-	int64_t fd = (int64_t)(int32_t)extract__syscall_argument(regs, 0);
+	int64_t fd = (int64_t)(int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	auxmap__store_s64_param(auxmap, fd);
 
 	/* Parameter 4: size (type: PT_UINT32) */
 	auxmap__store_iovec_size_param(auxmap, iov_pointer, iov_cnt);
 
 	/* Parameter 5: pos (type: PT_UINT64) */
-	uint64_t pos = (uint64_t)extract__syscall_argument(regs, 3);
+	uint64_t pos = (uint64_t)extract__syscall_argument_direct(regs, 3, is_ia32);
 	auxmap__store_u64_param(auxmap, pos);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

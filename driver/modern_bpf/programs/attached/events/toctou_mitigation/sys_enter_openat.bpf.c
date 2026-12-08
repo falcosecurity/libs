@@ -91,10 +91,10 @@ static __always_inline int ia32_common_handler(struct pt_regs* regs) {
 	}
 
 	/* Extract syscall arguments from registers. */
-	int64_t dir_fd = (int64_t)(int32_t)extract__syscall_argument(regs, 0);
-	unsigned long filename_pointer = (unsigned long)extract__syscall_argument(regs, 1);
-	uint32_t flags = (uint32_t)extract__syscall_argument(regs, 2);
-	unsigned long mode = extract__syscall_argument(regs, 3);
+	int64_t dir_fd = (int64_t)(int32_t)extract__ia32_kprobe_syscall_argument(regs, 0);
+	unsigned long filename_pointer = (unsigned long)extract__ia32_kprobe_syscall_argument(regs, 1);
+	uint32_t flags = (uint32_t)extract__ia32_kprobe_syscall_argument(regs, 2);
+	unsigned long mode = extract__ia32_kprobe_syscall_argument(regs, 3);
 
 	submit_openat_enter_event(auxmap, dir_fd, filename_pointer, flags, mode);
 	return 0;

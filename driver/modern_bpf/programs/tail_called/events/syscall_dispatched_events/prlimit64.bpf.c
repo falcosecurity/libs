@@ -18,6 +18,7 @@ int BPF_PROG(prlimit64_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,7 +26,7 @@ int BPF_PROG(prlimit64_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, ret);
 
 	struct rlimit new_rlimit = {0};
-	unsigned long rlimit_pointer = extract__syscall_argument(regs, 2);
+	unsigned long rlimit_pointer = extract__syscall_argument_direct(regs, 2, is_ia32);
 	bpf_probe_read_user((void *)&new_rlimit,
 	                    bpf_core_type_size(struct rlimit),
 	                    (void *)rlimit_pointer);
@@ -41,7 +42,7 @@ int BPF_PROG(prlimit64_x, struct pt_regs *regs, long ret) {
 	 */
 	struct rlimit old_rlimit = {0};
 	if(ret == 0) {
-		rlimit_pointer = extract__syscall_argument(regs, 3);
+		rlimit_pointer = extract__syscall_argument_direct(regs, 3, is_ia32);
 		bpf_probe_read_user((void *)&old_rlimit,
 		                    bpf_core_type_size(struct rlimit),
 		                    (void *)rlimit_pointer);
@@ -60,11 +61,11 @@ int BPF_PROG(prlimit64_x, struct pt_regs *regs, long ret) {
 	}
 
 	/* Parameter 6: pid (type: PT_PID) */
-	pid_t pid = (s32)extract__syscall_argument(regs, 0);
+	pid_t pid = (s32)extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_s64(&ringbuf, (s64)pid);
 
 	/* Parameter 7: resource (type: PT_ENUMFLAGS8) */
-	uint32_t resource = extract__syscall_argument(regs, 1);
+	uint32_t resource = extract__syscall_argument_direct(regs, 1, is_ia32);
 	ringbuf__store_u8(&ringbuf, rlimit_resource_to_scap(resource));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

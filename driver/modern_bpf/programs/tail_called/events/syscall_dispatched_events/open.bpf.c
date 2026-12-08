@@ -29,15 +29,17 @@ int BPF_PROG(open_x, struct pt_regs *regs, long ret) {
 		extract__dev_ino_overlay_from_fd(ret, &dev, &ino, &ol);
 	}
 
+	bool is_ia32 = extract__is_ia32_syscall_args();
+
 	/* Parameter 1: ret (type: PT_FD) */
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: name (type: PT_FSPATH) */
-	unsigned long name_pointer = extract__syscall_argument(regs, 0);
+	unsigned long name_pointer = extract__syscall_argument_direct(regs, 0, is_ia32);
 	auxmap__store_charbuf_param(auxmap, name_pointer, MAX_PATH, USER);
 
 	/* Parameter 3: flags (type: PT_FLAGS32) */
-	uint32_t flags = (uint32_t)extract__syscall_argument(regs, 1);
+	uint32_t flags = (uint32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 	uint32_t scap_flags = (uint32_t)open_flags_to_scap(flags);
 	/* update scap flags if file is created */
 	scap_flags |= extract__fmode_created_from_fd(ret);
@@ -49,7 +51,7 @@ int BPF_PROG(open_x, struct pt_regs *regs, long ret) {
 	auxmap__store_u32_param(auxmap, scap_flags);
 
 	/* Parameter 4: mode (type: PT_UINT32) */
-	unsigned long mode = extract__syscall_argument(regs, 2);
+	unsigned long mode = extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_u32_param(auxmap, open_modes_to_scap(flags, mode));
 
 	/* Parameter 5: dev (type: PT_UINT32) */

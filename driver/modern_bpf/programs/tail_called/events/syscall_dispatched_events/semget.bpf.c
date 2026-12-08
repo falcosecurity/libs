@@ -16,6 +16,7 @@ int BPF_PROG(semget_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -23,15 +24,15 @@ int BPF_PROG(semget_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, (int64_t)ret);
 
 	/* Parameter 2: key (type: PT_INT32) */
-	int32_t key = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t key = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_s32(&ringbuf, key);
 
 	/* Parameter 3: nsems (type: PT_INT32) */
-	int32_t nsems = (int32_t)extract__syscall_argument(regs, 1);
+	int32_t nsems = (int32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 	ringbuf__store_s32(&ringbuf, nsems);
 
 	/* Parameter 4: semflg (type: PT_FLAGS32) */
-	uint32_t semflg = (uint32_t)extract__syscall_argument(regs, 2);
+	uint32_t semflg = (uint32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	ringbuf__store_u32(&ringbuf, semget_flags_to_scap(semflg));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

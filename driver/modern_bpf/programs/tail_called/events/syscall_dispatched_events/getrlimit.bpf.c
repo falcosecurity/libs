@@ -20,6 +20,7 @@ int BPF_PROG(getrlimit_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -29,7 +30,7 @@ int BPF_PROG(getrlimit_x, struct pt_regs *regs, long ret) {
 	/* We get the kernel values only if the syscall is successful otherwise we return -1. */
 	if(ret == 0) {
 		struct rlimit rl = {0};
-		unsigned long rlimit_pointer = extract__syscall_argument(regs, 1);
+		unsigned long rlimit_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
 		bpf_probe_read_user((void *)&rl, bpf_core_type_size(struct rlimit), (void *)rlimit_pointer);
 
 		/* Parameter 2: cur (type: PT_INT64)*/
@@ -46,7 +47,7 @@ int BPF_PROG(getrlimit_x, struct pt_regs *regs, long ret) {
 	}
 
 	/* Parameter 4: resource (type: PT_ENUMFLAGS8) */
-	unsigned long resource = extract__syscall_argument(regs, 0);
+	unsigned long resource = extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_u8(&ringbuf, rlimit_resource_to_scap(resource));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

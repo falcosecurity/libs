@@ -18,6 +18,7 @@ int BPF_PROG(lseek_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,15 +26,15 @@ int BPF_PROG(lseek_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, (int64_t)ret);
 
 	/* Parameter 2: fd (type: PT_FD) */
-	int64_t fd = (int64_t)(int32_t)extract__syscall_argument(regs, 0);
+	int64_t fd = (int64_t)(int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_s64(&ringbuf, fd);
 
 	/* Parameter 3: offset (type: PT_UINT64) */
-	unsigned long offset = extract__syscall_argument(regs, 1);
+	unsigned long offset = extract__syscall_argument_direct(regs, 1, is_ia32);
 	ringbuf__store_u64(&ringbuf, offset);
 
 	/* Parameter 4: whence (type: PT_ENUMFLAGS8) */
-	unsigned long whence = extract__syscall_argument(regs, 2);
+	unsigned long whence = extract__syscall_argument_direct(regs, 2, is_ia32);
 	ringbuf__store_u8(&ringbuf, lseek_whence_to_scap(whence));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

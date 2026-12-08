@@ -19,6 +19,7 @@ int BPF_PROG(lchown_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_LCHOWN_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,15 +27,15 @@ int BPF_PROG(lchown_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: filename (type: PT_FSPATH) */
-	unsigned long path_pointer = extract__syscall_argument(regs, 0);
+	unsigned long path_pointer = extract__syscall_argument_direct(regs, 0, is_ia32);
 	auxmap__store_charbuf_param(auxmap, path_pointer, MAX_PATH, USER);
 
 	/* Parameter 3: uid (type: PT_UINT32) */
-	unsigned long uid = extract__syscall_argument(regs, 1);
+	unsigned long uid = extract__syscall_argument_direct(regs, 1, is_ia32);
 	auxmap__store_u32_param(auxmap, uid);
 
 	/* Parameter 4: gid (type: PT_UINT32) */
-	unsigned long gid = extract__syscall_argument(regs, 2);
+	unsigned long gid = extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_u32_param(auxmap, gid);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

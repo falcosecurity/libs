@@ -18,6 +18,7 @@ int BPF_PROG(semop_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,12 +26,12 @@ int BPF_PROG(semop_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, ret);
 
 	/* Parameter 2: nsops (type: PT_UINT32) */
-	uint32_t nsops = (uint32_t)extract__syscall_argument(regs, 2);
+	uint32_t nsops = (uint32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	ringbuf__store_u32(&ringbuf, nsops);
 
 	/* Extract pointer to the `sembuf` struct */
 	struct sembuf sops[2] = {0};
-	unsigned long sops_pointer = extract__syscall_argument(regs, 1);
+	unsigned long sops_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
 
 	if(ret != 0 || sops_pointer == 0 || nsops == 0) {
 		/* We send all 0 when one of these is true:
@@ -67,7 +68,7 @@ int BPF_PROG(semop_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_u16(&ringbuf, semop_flags_to_scap(sops[1].sem_flg));
 
 	/* Parameter 9: semid (type: PT_INT32) */
-	int32_t semid = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t semid = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_s32(&ringbuf, semid);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

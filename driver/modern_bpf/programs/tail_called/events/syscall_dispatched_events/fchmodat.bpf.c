@@ -19,6 +19,7 @@ int BPF_PROG(fchmodat_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_FCHMODAT_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,18 +27,18 @@ int BPF_PROG(fchmodat_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: dirfd (type: PT_FD) */
-	int32_t dirfd = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t dirfd = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	if(dirfd == AT_FDCWD) {
 		dirfd = PPM_AT_FDCWD;
 	}
 	auxmap__store_s64_param(auxmap, (int64_t)dirfd);
 
 	/* Parameter 3: filename (type: PT_FSRELPATH) */
-	unsigned long path_pointer = extract__syscall_argument(regs, 1);
+	unsigned long path_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
 	auxmap__store_charbuf_param(auxmap, path_pointer, MAX_PATH, USER);
 
 	/* Parameter 4: mode (type: PT_MODE) */
-	unsigned long mode = extract__syscall_argument(regs, 2);
+	unsigned long mode = extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_u32_param(auxmap, chmod_mode_to_scap(mode));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

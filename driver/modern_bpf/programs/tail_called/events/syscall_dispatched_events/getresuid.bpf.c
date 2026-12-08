@@ -18,6 +18,7 @@ int BPF_PROG(getresuid_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,19 +26,19 @@ int BPF_PROG(getresuid_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, ret);
 
 	/* Parameter 2: ruid (type: PT_UID) */
-	unsigned long ruid_pointer = extract__syscall_argument(regs, 0);
+	unsigned long ruid_pointer = extract__syscall_argument_direct(regs, 0, is_ia32);
 	uid_t ruid;
 	bpf_probe_read_user((void *)&ruid, sizeof(ruid), (void *)ruid_pointer);
 	ringbuf__store_u32(&ringbuf, (uint32_t)ruid);
 
 	/* Parameter 3: euid (type: PT_UID) */
-	unsigned long euid_pointer = extract__syscall_argument(regs, 1);
+	unsigned long euid_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
 	uid_t euid;
 	bpf_probe_read_user((void *)&euid, sizeof(euid), (void *)euid_pointer);
 	ringbuf__store_u32(&ringbuf, (uint32_t)euid);
 
 	/* Parameter 4: suid (type: PT_UID) */
-	unsigned long suid_pointer = extract__syscall_argument(regs, 2);
+	unsigned long suid_pointer = extract__syscall_argument_direct(regs, 2, is_ia32);
 	uid_t suid;
 	bpf_probe_read_user((void *)&suid, sizeof(suid), (void *)suid_pointer);
 	ringbuf__store_u32(&ringbuf, (uint32_t)suid);

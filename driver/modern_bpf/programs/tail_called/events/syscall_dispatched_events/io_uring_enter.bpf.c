@@ -18,6 +18,7 @@ int BPF_PROG(io_uring_enter_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,26 +26,26 @@ int BPF_PROG(io_uring_enter_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, ret);
 
 	/* Parameter 2: fd (type: PT_FD) */
-	int32_t fd = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t fd = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_s64(&ringbuf, (int64_t)fd);
 
 	/* Parameter 3: to_submit (type: PT_UINT32) */
-	uint32_t to_submit = (uint32_t)extract__syscall_argument(regs, 1);
+	uint32_t to_submit = (uint32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 	ringbuf__store_u32(&ringbuf, to_submit);
 
 	/* Parameter 4: min_complete (type: PT_UINT32) */
-	uint32_t min_complete = (uint32_t)extract__syscall_argument(regs, 2);
+	uint32_t min_complete = (uint32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	ringbuf__store_u32(&ringbuf, min_complete);
 
 	/* Parameter 5: flags (type: PT_FLAGS32) */
-	uint32_t flags = (uint32_t)extract__syscall_argument(regs, 3);
+	uint32_t flags = (uint32_t)extract__syscall_argument_direct(regs, 3, is_ia32);
 	ringbuf__store_u32(&ringbuf, io_uring_enter_flags_to_scap(flags));
 
 	/* Parameter 6: sig (type: PT_SIGSET) */
 	/* This is unclear, why we store only the first 32 bit? this is a pointer!
 	 * It could be also a pointer to a `struct io_uring_getevents_args`.
 	 */
-	uint32_t sig = (uint32_t)extract__syscall_argument(regs, 4);
+	uint32_t sig = (uint32_t)extract__syscall_argument_direct(regs, 4, is_ia32);
 	ringbuf__store_u32(&ringbuf, sig);
 
 	/// TODO: We miss the last parameter `size_t argsz`
