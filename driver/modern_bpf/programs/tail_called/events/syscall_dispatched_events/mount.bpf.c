@@ -19,6 +19,7 @@ int BPF_PROG(mount_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_MOUNT_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,19 +27,19 @@ int BPF_PROG(mount_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: dev (type: PT_CHARBUF) */
-	unsigned long source_pointer = extract__syscall_argument(regs, 0);
+	unsigned long source_pointer = extract__syscall_argument_direct(regs, 0, is_ia32);
 	auxmap__store_charbuf_param(auxmap, source_pointer, MAX_PATH, USER);
 
 	/* Parameter 3: dir (type: PT_FSPATH) */
-	unsigned long target_pointer = extract__syscall_argument(regs, 1);
+	unsigned long target_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
 	auxmap__store_charbuf_param(auxmap, target_pointer, MAX_PATH, USER);
 
 	/* Parameter 4: type (type: PT_CHARBUF) */
-	unsigned long fstype_pointer = extract__syscall_argument(regs, 2);
+	unsigned long fstype_pointer = extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_charbuf_param(auxmap, fstype_pointer, MAX_PARAM_SIZE, USER);
 
 	/* Parameter 5: flags (type: PT_FLAGS32) */
-	uint32_t flags = (uint32_t)extract__syscall_argument(regs, 3);
+	uint32_t flags = (uint32_t)extract__syscall_argument_direct(regs, 3, is_ia32);
 
 	/* The `mountflags` argument may have the magic number 0xC0ED
 	 * (MS_MGC_VAL) in the top 16 bits. (All of the other flags

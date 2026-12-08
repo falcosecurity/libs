@@ -19,6 +19,7 @@ int BPF_PROG(mknodat_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_MKNODAT_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,22 +27,22 @@ int BPF_PROG(mknodat_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: dirfd (type: PT_FD) */
-	int32_t dirfd = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t dirfd = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	if(dirfd == AT_FDCWD) {
 		dirfd = PPM_AT_FDCWD;
 	}
 	auxmap__store_s64_param(auxmap, (int64_t)dirfd);
 
 	/* Parameter 2: path (type: PT_CHARBUF) */
-	unsigned long path_pointer = extract__syscall_argument(regs, 1);
+	unsigned long path_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
 	auxmap__store_charbuf_param(auxmap, path_pointer, MAX_PATH, USER);
 
 	/* Parameter 3: mode (type: PT_MODE) */
-	uint32_t mode = (uint32_t)extract__syscall_argument(regs, 2);
+	uint32_t mode = (uint32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_u32_param(auxmap, mknod_mode_to_scap(mode));
 
 	/* Parameter 4: dev (type: PT_UINT32) */
-	uint32_t dev = (uint32_t)extract__syscall_argument(regs, 3);
+	uint32_t dev = (uint32_t)extract__syscall_argument_direct(regs, 3, is_ia32);
 	auxmap__store_u32_param(auxmap, encode_dev(dev));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

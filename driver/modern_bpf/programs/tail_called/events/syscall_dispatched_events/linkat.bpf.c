@@ -19,6 +19,7 @@ int BPF_PROG(linkat_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_LINKAT_2_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,29 +27,29 @@ int BPF_PROG(linkat_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: olddirfd (type: PT_FD) */
-	int32_t olddirfd = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t olddirfd = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	if(olddirfd == AT_FDCWD) {
 		olddirfd = PPM_AT_FDCWD;
 	}
 	auxmap__store_s64_param(auxmap, (int64_t)olddirfd);
 
 	/* Parameter 3: oldpath (type: PT_FSRELPATH) */
-	unsigned long old_path_pointer = extract__syscall_argument(regs, 1);
+	unsigned long old_path_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
 	auxmap__store_charbuf_param(auxmap, old_path_pointer, MAX_PATH, USER);
 
 	/* Parameter 4: newdirfd (type: PT_FD) */
-	int32_t newdirfd = (int32_t)extract__syscall_argument(regs, 2);
+	int32_t newdirfd = (int32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	if(newdirfd == AT_FDCWD) {
 		newdirfd = PPM_AT_FDCWD;
 	}
 	auxmap__store_s64_param(auxmap, (int64_t)newdirfd);
 
 	/* Parameter 5: newpath (type: PT_FSRELPATH) */
-	unsigned long new_path_pointer = extract__syscall_argument(regs, 3);
+	unsigned long new_path_pointer = extract__syscall_argument_direct(regs, 3, is_ia32);
 	auxmap__store_charbuf_param(auxmap, new_path_pointer, MAX_PATH, USER);
 
 	/* Parameter 6: flags (type: PT_FLAGS32) */
-	unsigned long flags = extract__syscall_argument(regs, 4);
+	unsigned long flags = extract__syscall_argument_direct(regs, 4, is_ia32);
 	auxmap__store_u32_param(auxmap, linkat_flags_to_scap((int32_t)flags));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

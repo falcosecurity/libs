@@ -19,6 +19,7 @@ int BPF_PROG(fsconfig_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_FSCONFIG_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -27,19 +28,19 @@ int BPF_PROG(fsconfig_x, struct pt_regs *regs, long ret) {
 
 	/* Parameter 2: fd (type: PT_FD) */
 	/* This is the file-system fd */
-	int32_t fd = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t fd = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	auxmap__store_s64_param(auxmap, (int64_t)fd);
 
 	/* Parameter 3: cmd (type: PT_ENUMFLAGS32) */
-	uint32_t cmd = (uint32_t)extract__syscall_argument(regs, 1);
+	uint32_t cmd = (uint32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 	uint32_t scap_cmd = fsconfig_cmds_to_scap(cmd);
 	auxmap__store_u32_param(auxmap, scap_cmd);
 
 	/* Parameter 4: key (type: PT_CHARBUF) */
-	unsigned long key_pointer = extract__syscall_argument(regs, 2);
+	unsigned long key_pointer = extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_charbuf_param(auxmap, key_pointer, MAX_PARAM_SIZE, USER);
 
-	int aux = extract__syscall_argument(regs, 4);
+	int aux = extract__syscall_argument_direct(regs, 4, is_ia32);
 
 	if(ret < 0) {
 		/* If the syscall fails we push empty params to userspace. */
@@ -50,7 +51,7 @@ int BPF_PROG(fsconfig_x, struct pt_regs *regs, long ret) {
 		/* Parameter 6: value_charbuf (type: PT_CHARBUF) */
 		auxmap__store_empty_param(auxmap);
 	} else {
-		unsigned long value_pointer = extract__syscall_argument(regs, 3);
+		unsigned long value_pointer = extract__syscall_argument_direct(regs, 3, is_ia32);
 
 		/* According to the command we need to understand what value we have to push to userspace.
 		 */

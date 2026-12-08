@@ -19,6 +19,7 @@ int BPF_PROG(ptrace_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_PTRACE_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,22 +27,22 @@ int BPF_PROG(ptrace_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* We need the ptrace request type to understand how to parse `addr` and `data` */
-	unsigned long request = extract__syscall_argument(regs, 0);
+	unsigned long request = extract__syscall_argument_direct(regs, 0, is_ia32);
 	uint16_t scap_ptrace_request = ptrace_requests_to_scap(request);
 
 	/* Parameter 2: addr (type: PT_DYN) */
-	uint64_t addr_pointer = (uint64_t)extract__syscall_argument(regs, 2);
+	uint64_t addr_pointer = (uint64_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_ptrace_addr_param(auxmap, ret, addr_pointer);
 
 	/* Parameter 3: data (type: PT_DYN) */
-	uint64_t data_pointer = (uint64_t)extract__syscall_argument(regs, 3);
+	uint64_t data_pointer = (uint64_t)extract__syscall_argument_direct(regs, 3, is_ia32);
 	auxmap__store_ptrace_data_param(auxmap, ret, scap_ptrace_request, data_pointer);
 
 	/* Parameter 4: request (type: PT_FLAGS16) */
 	auxmap__store_u16_param(auxmap, scap_ptrace_request);
 
 	/* Parameter 5: pid (type: PT_PID) */
-	pid_t pid = (int32_t)extract__syscall_argument(regs, 1);
+	pid_t pid = (int32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 	auxmap__store_s64_param(auxmap, (int64_t)pid);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

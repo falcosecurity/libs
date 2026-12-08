@@ -19,6 +19,7 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_KEYCTL_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,7 +27,8 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: operation (type: PT_ENUMFLAGS32) */
-	uint32_t op = (uint32_t)keyctl_operation_to_scap(extract__syscall_argument(regs, 0));
+	uint32_t op =
+	        (uint32_t)keyctl_operation_to_scap(extract__syscall_argument_direct(regs, 0, is_ia32));
 	auxmap__store_u32_param(auxmap, op);
 
 	/* Parameters 3-6: arg2, arg3, arg4, arg5 (all PT_DYN) */
@@ -44,7 +46,7 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 		break;
 	case PPM_KEYCTL_JOIN_SESSION_KEYRING:
 		/* arg2 = const char *name */
-		arg2 = extract__syscall_argument(regs, 1);
+		arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_CHARBUF, arg2);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, 0);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, 0);
@@ -55,7 +57,7 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 	case PPM_KEYCTL_SET_REQKEY_KEYRING:
 	case PPM_KEYCTL_ASSUME_AUTHORITY:
 	case PPM_KEYCTL_INVALIDATE:
-		arg2 = extract__syscall_argument(regs, 1);
+		arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg2);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, 0);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, 0);
@@ -68,8 +70,8 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 	case PPM_KEYCTL_SET_TIMEOUT:
 	case PPM_KEYCTL_GET_PERSISTENT:
 	case PPM_KEYCTL_CAPABILITIES:
-		arg2 = extract__syscall_argument(regs, 1);
-		arg3 = extract__syscall_argument(regs, 2);
+		arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
+		arg3 = extract__syscall_argument_direct(regs, 2, is_ia32);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg2);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg3);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, 0);
@@ -82,9 +84,9 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 	case PPM_KEYCTL_NEGATE:
 	case PPM_KEYCTL_GET_SECURITY:
 	case PPM_KEYCTL_WATCH_KEY:
-		arg2 = extract__syscall_argument(regs, 1);
-		arg3 = extract__syscall_argument(regs, 2);
-		arg4 = extract__syscall_argument(regs, 3);
+		arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
+		arg3 = extract__syscall_argument_direct(regs, 2, is_ia32);
+		arg4 = extract__syscall_argument_direct(regs, 3, is_ia32);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg2);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg3);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg4);
@@ -92,9 +94,9 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 		break;
 	case PPM_KEYCTL_RESTRICT_KEYRING:
 		/* arg3 = const char *type, arg4 = const char *restriction */
-		arg2 = extract__syscall_argument(regs, 1);
-		arg3 = extract__syscall_argument(regs, 2);
-		arg4 = extract__syscall_argument(regs, 3);
+		arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
+		arg3 = extract__syscall_argument_direct(regs, 2, is_ia32);
+		arg4 = extract__syscall_argument_direct(regs, 3, is_ia32);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg2);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_CHARBUF, arg3);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_CHARBUF, arg4);
@@ -102,9 +104,9 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 		break;
 	case PPM_KEYCTL_PKEY_QUERY:
 		/* arg3 = 0 (reserved), arg4 = const char *info */
-		arg2 = extract__syscall_argument(regs, 1);
-		arg3 = extract__syscall_argument(regs, 2);
-		arg4 = extract__syscall_argument(regs, 3);
+		arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
+		arg3 = extract__syscall_argument_direct(regs, 2, is_ia32);
+		arg4 = extract__syscall_argument_direct(regs, 3, is_ia32);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg2);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg3);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_CHARBUF, arg4);
@@ -112,10 +114,10 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 		break;
 	case PPM_KEYCTL_SEARCH:
 		/* arg3 = const char *type, arg4 = const char *description */
-		arg2 = extract__syscall_argument(regs, 1);
-		arg3 = extract__syscall_argument(regs, 2);
-		arg4 = extract__syscall_argument(regs, 3);
-		arg5 = extract__syscall_argument(regs, 4);
+		arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
+		arg3 = extract__syscall_argument_direct(regs, 2, is_ia32);
+		arg4 = extract__syscall_argument_direct(regs, 3, is_ia32);
+		arg5 = extract__syscall_argument_direct(regs, 4, is_ia32);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg2);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_CHARBUF, arg3);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_CHARBUF, arg4);
@@ -126,10 +128,10 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 	case PPM_KEYCTL_INSTANTIATE_IOV:
 	case PPM_KEYCTL_DH_COMPUTE:
 	case PPM_KEYCTL_MOVE:
-		arg2 = extract__syscall_argument(regs, 1);
-		arg3 = extract__syscall_argument(regs, 2);
-		arg4 = extract__syscall_argument(regs, 3);
-		arg5 = extract__syscall_argument(regs, 4);
+		arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
+		arg3 = extract__syscall_argument_direct(regs, 2, is_ia32);
+		arg4 = extract__syscall_argument_direct(regs, 3, is_ia32);
+		arg5 = extract__syscall_argument_direct(regs, 4, is_ia32);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg2);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg3);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg4);
@@ -140,10 +142,10 @@ int BPF_PROG(keyctl_x, struct pt_regs *regs, long ret) {
 	case PPM_KEYCTL_PKEY_SIGN:
 	case PPM_KEYCTL_PKEY_VERIFY:
 		/* arg3 = const char *info, arg4 = data pointer */
-		arg2 = extract__syscall_argument(regs, 1);
-		arg3 = extract__syscall_argument(regs, 2);
-		arg4 = extract__syscall_argument(regs, 3);
-		arg5 = extract__syscall_argument(regs, 4);
+		arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
+		arg3 = extract__syscall_argument_direct(regs, 2, is_ia32);
+		arg4 = extract__syscall_argument_direct(regs, 3, is_ia32);
+		arg5 = extract__syscall_argument_direct(regs, 4, is_ia32);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg2);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_CHARBUF, arg3);
 		auxmap__store_keyctl_param(auxmap, PPM_KEYCTL_IDX_INT64, arg4);

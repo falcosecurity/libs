@@ -29,22 +29,24 @@ int BPF_PROG(openat2_x, struct pt_regs *regs, long ret) {
 		extract__dev_ino_overlay_from_fd(ret, &dev, &ino, &ol);
 	}
 
+	bool is_ia32 = extract__is_ia32_syscall_args();
+
 	/* Parameter 1: fd (type: PT_FD) */
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: dirfd (type: PT_FD) */
-	int32_t dirfd = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t dirfd = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	if(dirfd == AT_FDCWD) {
 		dirfd = PPM_AT_FDCWD;
 	}
 	auxmap__store_s64_param(auxmap, (int64_t)dirfd);
 
 	/* Parameter 3: name (type: PT_FSRELPATH) */
-	unsigned long path_pointer = extract__syscall_argument(regs, 1);
+	unsigned long path_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
 	auxmap__store_charbuf_param(auxmap, path_pointer, MAX_PATH, USER);
 
 	/* the `open_how` struct is defined since kernel version 5.6 */
-	unsigned long open_how_pointer = extract__syscall_argument(regs, 2);
+	unsigned long open_how_pointer = extract__syscall_argument_direct(regs, 2, is_ia32);
 	struct open_how how = {0};
 	bpf_probe_read_user((void *)&how,
 	                    bpf_core_type_size(struct open_how),

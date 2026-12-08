@@ -18,6 +18,7 @@ int BPF_PROG(timerfd_create_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,11 +26,12 @@ int BPF_PROG(timerfd_create_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, ret);
 
 	/* Parameter 2: clockid (type: PT_UINT8) */
-	uint8_t clockid = (uint8_t)extract__syscall_argument(regs, 0);
+	uint8_t clockid = (uint8_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_u8(&ringbuf, clockid);
 
 	/* Parameter 3: flags (type: PT_UINT8) */
-	uint8_t flags = timerfd_create_flags_to_scap((int32_t)extract__syscall_argument(regs, 1));
+	uint8_t flags = timerfd_create_flags_to_scap(
+	        (int32_t)extract__syscall_argument_direct(regs, 1, is_ia32));
 	ringbuf__store_u8(&ringbuf, flags);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

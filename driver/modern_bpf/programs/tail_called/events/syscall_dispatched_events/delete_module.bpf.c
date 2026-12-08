@@ -19,6 +19,7 @@ int BPF_PROG(delete_module_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_DELETE_MODULE_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,11 +27,11 @@ int BPF_PROG(delete_module_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: name (type: PT_CHARBUF) */
-	unsigned long name = extract__syscall_argument(regs, 0);
+	unsigned long name = extract__syscall_argument_direct(regs, 0, is_ia32);
 	auxmap__store_charbuf_param(auxmap, name, MAX_PATH, USER);
 
 	/* Parameter 3: flags (type: PT_FLAGS32) */
-	unsigned long flags = extract__syscall_argument(regs, 1);
+	unsigned long flags = extract__syscall_argument_direct(regs, 1, is_ia32);
 	auxmap__store_s32_param(auxmap, delete_module_flags_to_scap(flags));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

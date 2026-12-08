@@ -19,6 +19,7 @@ int BPF_PROG(quotactl_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_QUOTACTL_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -30,17 +31,17 @@ int BPF_PROG(quotactl_x, struct pt_regs *regs, long ret) {
 	 * containing the pathname of the (mounted) block special device for
 	 * the filesystem being manipulated.
 	 */
-	unsigned long special_pointer = extract__syscall_argument(regs, 1);
+	unsigned long special_pointer = extract__syscall_argument_direct(regs, 1, is_ia32);
 	auxmap__store_charbuf_param(auxmap, special_pointer, MAX_PATH, USER);
 
-	uint32_t cmd = (uint32_t)extract__syscall_argument(regs, 0);
+	uint32_t cmd = (uint32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	uint16_t scap_cmd = quotactl_cmd_to_scap(cmd);
 
 	/* The `addr` argument is the address of an optional, command-
 	 * specific data structure that is copied in or out of the system.
 	 * The interpretation of `addr` is given with each cmd.
 	 */
-	unsigned long addr_pointer = extract__syscall_argument(regs, 3);
+	unsigned long addr_pointer = extract__syscall_argument_direct(regs, 3, is_ia32);
 
 	/* We get `quotafilepath` only for `QUOTAON` command. */
 	if(scap_cmd == PPM_Q_QUOTAON) {
@@ -165,7 +166,7 @@ int BPF_PROG(quotactl_x, struct pt_regs *regs, long ret) {
 	auxmap__store_u8_param(auxmap, quotactl_type_to_scap(cmd));
 
 	/* Parameter 17: id (type: PT_UINT32) */
-	uint32_t id = (uint32_t)extract__syscall_argument(regs, 2);
+	uint32_t id = (uint32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	if(scap_cmd != PPM_Q_GETQUOTA && scap_cmd != PPM_Q_SETQUOTA && scap_cmd != PPM_Q_XGETQUOTA &&
 	   scap_cmd != PPM_Q_XSETQLIM) {
 		/* In this case `id` don't represent a `userid` or a `groupid` */

@@ -18,6 +18,7 @@ int BPF_PROG(pipe2_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,7 +27,7 @@ int BPF_PROG(pipe2_x, struct pt_regs *regs, long ret) {
 
 	int32_t pipefd[2] = {-1, -1};
 	/* This is a pointer to the vector with the 2 file descriptors. */
-	unsigned long fd_vector_pointer = extract__syscall_argument(regs, 0);
+	unsigned long fd_vector_pointer = extract__syscall_argument_direct(regs, 0, is_ia32);
 	if(bpf_probe_read_user((void *)pipefd, sizeof(pipefd), (void *)fd_vector_pointer) != 0) {
 		pipefd[0] = -1;
 		pipefd[1] = -1;
@@ -48,7 +49,7 @@ int BPF_PROG(pipe2_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_u64(&ringbuf, ino);
 
 	/* Parameter 5: flags (type: PT_FLAGS32) */
-	int32_t flags = extract__syscall_argument(regs, 1);
+	int32_t flags = extract__syscall_argument_direct(regs, 1, is_ia32);
 	ringbuf__store_u32(&ringbuf, pipe2_flags_to_scap(flags));
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

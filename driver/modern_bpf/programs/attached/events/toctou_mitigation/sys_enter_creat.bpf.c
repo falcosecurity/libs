@@ -75,9 +75,9 @@ static __always_inline int ia32_common_handler(struct pt_regs* regs) {
 	}
 
 	/* Extract syscall arguments from registers. */
-	unsigned long pathname_pointer = (unsigned long)extract__syscall_argument(regs, 0);
-	unsigned long mode = (unsigned long)extract__syscall_argument(regs, 1);
-	uint16_t usrsockaddr_len = (uint16_t)extract__syscall_argument(regs, 2);
+	unsigned long pathname_pointer = (unsigned long)extract__ia32_kprobe_syscall_argument(regs, 0);
+	unsigned long mode = (unsigned long)extract__ia32_kprobe_syscall_argument(regs, 1);
+	uint16_t usrsockaddr_len = (uint16_t)extract__ia32_kprobe_syscall_argument(regs, 2);
 
 	submit_creat_enter_event(auxmap, pathname_pointer, mode);
 	return 0;

@@ -18,6 +18,7 @@ int BPF_PROG(poll_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_POLL_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -25,15 +26,15 @@ int BPF_PROG(poll_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Get the `fds_pointer` and the number of `fds` from the syscall arguments */
-	unsigned long fds_pointer = extract__syscall_argument(regs, 0);
-	uint32_t nfds = (uint32_t)extract__syscall_argument(regs, 1);
+	unsigned long fds_pointer = extract__syscall_argument_direct(regs, 0, is_ia32);
+	uint32_t nfds = (uint32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 
 	/* Parameter 2: fds (type: PT_FDLIST) */
 	auxmap__store_fdlist_param(auxmap, fds_pointer, nfds, RETURNED_EVENTS);
 
 	/* Parameter 3: timeout (type: PT_INT64) */
 	/* This is an `int` in the syscall signature but we push it as an `int64` */
-	uint32_t timeout_msecs = (int32_t)extract__syscall_argument(regs, 2);
+	uint32_t timeout_msecs = (int32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_s64_param(auxmap, (int64_t)timeout_msecs);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

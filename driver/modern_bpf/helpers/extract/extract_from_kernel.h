@@ -96,67 +96,124 @@ static __always_inline bool bpf_in_ia32_syscall() {
 }
 
 /**
+ * @brief Extract an IA-32 syscall argument from a kprobe `struct pt_regs *`.
+ *
+ * Kprobe `regs` pointers are not BTF-trusted, so reads must go through
+ * `BPF_CORE_READ`. Callers are already IA-32 kprobe handlers, so no
+ * `bpf_in_ia32_syscall()` check is needed.
+ */
+static __always_inline unsigned long extract__ia32_kprobe_syscall_argument(struct pt_regs *regs,
+                                                                           int idx) {
+#if defined(__TARGET_ARCH_x86)
+	switch(idx) {
+	case 0:
+		return BPF_CORE_READ(regs, bx);
+	case 1:
+		return BPF_CORE_READ(regs, cx);
+	case 2:
+		return BPF_CORE_READ(regs, dx);
+	case 3:
+		return BPF_CORE_READ(regs, si);
+	case 4:
+		return BPF_CORE_READ(regs, di);
+	case 5:
+		return BPF_CORE_READ(regs, bp);
+	default:
+		return 0;
+	}
+#else
+	(void)regs;
+	(void)idx;
+	return 0;
+#endif
+}
+
+/**
+ * @brief Extract a specific syscall argument from a BTF-trusted `struct pt_regs *`
+ * (`tp_btf/sys_exit`), using a pre-computed `is_ia32` flag to avoid repeating
+ * `bpf_in_ia32_syscall()` across multiple arguments in the same handler.
+ *
+ * On x86_64 this reads registers directly from `regs`; other architectures fall
+ * back to `PT_REGS_PARM*_CORE_SYSCALL` (`BPF_CORE_READ`).
+ */
+static __always_inline unsigned long extract__syscall_argument_direct(struct pt_regs *regs,
+                                                                      int idx,
+                                                                      bool is_ia32) {
+#if defined(__TARGET_ARCH_x86)
+	if(is_ia32) {
+		switch(idx) {
+		case 0:
+			return regs->bx;
+		case 1:
+			return regs->cx;
+		case 2:
+			return regs->dx;
+		case 3:
+			return regs->si;
+		case 4:
+			return regs->di;
+		case 5:
+			return regs->bp;
+		default:
+			return 0;
+		}
+	}
+	switch(idx) {
+	case 0:
+		return regs->di;
+	case 1:
+		return regs->si;
+	case 2:
+		return regs->dx;
+	case 3:
+		return regs->r10;
+	case 4:
+		return regs->r8;
+	case 5:
+		return regs->r9;
+	default:
+		return 0;
+	}
+#else
+	(void)is_ia32;
+	switch(idx) {
+	case 0:
+		return PT_REGS_PARM1_CORE_SYSCALL(regs);
+	case 1:
+		return PT_REGS_PARM2_CORE_SYSCALL(regs);
+	case 2:
+		return PT_REGS_PARM3_CORE_SYSCALL(regs);
+	case 3:
+		return PT_REGS_PARM4_CORE_SYSCALL(regs);
+	case 4:
+		return PT_REGS_PARM5_CORE_SYSCALL(regs);
+	case 5:
+		/* Not defined in libbpf, look at `definitions_helpers.h` */
+		return PT_REGS_PARM6_CORE_SYSCALL(regs);
+	default:
+		return 0;
+	}
+#endif
+}
+
+static __always_inline bool extract__is_ia32_syscall_args(void) {
+#if defined(__TARGET_ARCH_x86)
+	return bpf_in_ia32_syscall();
+#else
+	return false;
+#endif
+}
+
+/**
  * @brief Extract a specific syscall argument
  *
- * @param regs pointer to the strcut where we find the arguments
+ * @param regs pointer to the struct where we find the arguments
  * @param idx index of the argument to extract
  * @return generic unsigned long value that can be a pointer to the arg
  * or directly the value, it depends on the type of arg.
  */
 static __always_inline unsigned long extract__syscall_argument(struct pt_regs *regs, int idx) {
-	unsigned long arg;
-#if defined(__TARGET_ARCH_x86)
-	if(bpf_in_ia32_syscall()) {
-		switch(idx) {
-		case 0:
-			arg = BPF_CORE_READ(regs, bx);
-			break;
-		case 1:
-			arg = BPF_CORE_READ(regs, cx);
-			break;
-		case 2:
-			arg = BPF_CORE_READ(regs, dx);
-			break;
-		case 3:
-			arg = BPF_CORE_READ(regs, si);
-			break;
-		case 4:
-			arg = BPF_CORE_READ(regs, di);
-			break;
-		case 5:
-			arg = BPF_CORE_READ(regs, bp);
-			break;
-		default:
-			arg = 0;
-		}
-		return arg;
-	}
-#endif
-	switch(idx) {
-	case 0:
-		arg = PT_REGS_PARM1_CORE_SYSCALL(regs);
-		break;
-	case 1:
-		arg = PT_REGS_PARM2_CORE_SYSCALL(regs);
-		break;
-	case 2:
-		arg = PT_REGS_PARM3_CORE_SYSCALL(regs);
-		break;
-	case 3:
-		arg = PT_REGS_PARM4_CORE_SYSCALL(regs);
-		break;
-	case 4:
-		arg = PT_REGS_PARM5_CORE_SYSCALL(regs);
-		break;
-	case 5:
-		/* Not defined in libbpf, look at `definitions_helpers.h` */
-		arg = PT_REGS_PARM6_CORE_SYSCALL(regs);
-		break;
-	default:
-		arg = 0;
-	}
-
-	return arg;
+	return extract__syscall_argument_direct(regs, idx, extract__is_ia32_syscall_args());
 }
 
 /**
@@ -175,16 +232,18 @@ static __always_inline void extract__network_args(void *argv, int num, struct pt
 #ifdef __NR_socketcall
 	int id = extract__syscall_id(regs);
 	if(id == __NR_socketcall) {
-		unsigned long args_pointer = extract__syscall_argument(regs, 1);
+		unsigned long args_pointer = extract__syscall_argument_direct(regs, 1, false);
 		bpf_probe_read_user(argv, num * sizeof(unsigned long), (void *)args_pointer);
 		return;
 	}
+	bool is_ia32 = false;
 #elif defined(__TARGET_ARCH_x86)
+	bool is_ia32 = bpf_in_ia32_syscall();
 	int id = extract__syscall_id(regs);
-	if(bpf_in_ia32_syscall() && id == __NR_ia32_socketcall) {
+	if(is_ia32 && id == __NR_ia32_socketcall) {
 		// First read all arguments on 32 bits.
 		uint32_t args_u32[6] = {};
-		unsigned long args_pointer = extract__syscall_argument(regs, 1);
+		unsigned long args_pointer = extract__syscall_argument_direct(regs, 1, true);
 		bpf_probe_read_user(args_u32, num * sizeof(uint32_t), (void *)args_pointer);
 
 		unsigned long *dst = (unsigned long *)argv;
@@ -193,10 +252,12 @@ static __always_inline void extract__network_args(void *argv, int num, struct pt
 		}
 		return;
 	}
+#else
+	bool is_ia32 = false;
 #endif
 	unsigned long *dst = (unsigned long *)argv;
 	for(int i = 0; i < num; i++) {
-		dst[i] = extract__syscall_argument(regs, i);
+		dst[i] = extract__syscall_argument_direct(regs, i, is_ia32);
 	}
 }
 

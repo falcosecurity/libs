@@ -21,6 +21,7 @@ int BPF_PROG(prctl_x, struct pt_regs *regs, long ret) {
 	int reaper_attr;
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_PRCTL_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -28,10 +29,11 @@ int BPF_PROG(prctl_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: option (type: PT_ENUMFLAGS32) */
-	uint32_t option = (uint32_t)prctl_options_to_scap(extract__syscall_argument(regs, 0));
+	uint32_t option =
+	        (uint32_t)prctl_options_to_scap(extract__syscall_argument_direct(regs, 0, is_ia32));
 	auxmap__store_u32_param(auxmap, option);
 
-	unsigned long arg2 = extract__syscall_argument(regs, 1);
+	unsigned long arg2 = extract__syscall_argument_direct(regs, 1, is_ia32);
 
 	switch(option) {
 	case PPM_PR_GET_NAME:

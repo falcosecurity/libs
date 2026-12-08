@@ -19,6 +19,7 @@ int BPF_PROG(symlinkat_x, struct pt_regs *regs, long ret) {
 	}
 
 	auxmap__preload_event_header(auxmap, PPME_SYSCALL_SYMLINKAT_X);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -26,18 +27,18 @@ int BPF_PROG(symlinkat_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: target (type: PT_CHARBUF) */
-	unsigned long target_pointer = extract__syscall_argument(regs, 0);
+	unsigned long target_pointer = extract__syscall_argument_direct(regs, 0, is_ia32);
 	auxmap__store_charbuf_param(auxmap, target_pointer, MAX_PATH, USER);
 
 	/* Parameter 3: linkdirfd (type: PT_FD) */
-	int32_t linkdirfd = (int32_t)extract__syscall_argument(regs, 1);
+	int32_t linkdirfd = (int32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 	if(linkdirfd == AT_FDCWD) {
 		linkdirfd = PPM_AT_FDCWD;
 	}
 	auxmap__store_s64_param(auxmap, (int64_t)linkdirfd);
 
 	/* Parameter 4: linkpath (type: PT_FSRELPATH) */
-	unsigned long linkpath_pointer = extract__syscall_argument(regs, 2);
+	unsigned long linkpath_pointer = extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_charbuf_param(auxmap, linkpath_pointer, MAX_PATH, USER);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/

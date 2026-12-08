@@ -129,6 +129,7 @@ int BPF_PROG(clone_x, struct pt_regs *regs, long ret) {
 
 SEC("tp_btf/sys_exit")
 int BPF_PROG(t1_clone_x, struct pt_regs *regs, long ret) {
+	bool is_ia32 = extract__is_ia32_syscall_args();
 	struct auxiliary_map *auxmap = auxmap__resume();
 	if(!auxmap) {
 		return 0;
@@ -150,9 +151,9 @@ int BPF_PROG(t1_clone_x, struct pt_regs *regs, long ret) {
 	 */
 #ifdef __TARGET_ARCH_s390
 	/* In `s390` architectures `clone_flags` are the second param. */
-	unsigned long flags = extract__syscall_argument(regs, 1);
+	unsigned long flags = extract__syscall_argument_direct(regs, 1, is_ia32);
 #else
-	unsigned long flags = extract__syscall_argument(regs, 0);
+	unsigned long flags = extract__syscall_argument_direct(regs, 0, is_ia32);
 #endif
 	auxmap__store_u32_param(auxmap, (uint32_t)extract__clone_flags(task, flags));
 

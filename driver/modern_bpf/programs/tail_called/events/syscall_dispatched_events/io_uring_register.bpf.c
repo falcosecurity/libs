@@ -20,6 +20,7 @@ int BPF_PROG(io_uring_register_x, struct pt_regs *regs, long ret) {
 	}
 
 	ringbuf__store_event_header(&ringbuf);
+	bool is_ia32 = extract__is_ia32_syscall_args();
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
 
@@ -27,22 +28,22 @@ int BPF_PROG(io_uring_register_x, struct pt_regs *regs, long ret) {
 	ringbuf__store_s64(&ringbuf, ret);
 
 	/* Parameter 2: fd (type: PT_FD) */
-	int32_t fd = (int32_t)extract__syscall_argument(regs, 0);
+	int32_t fd = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	ringbuf__store_s64(&ringbuf, (int64_t)fd);
 
 	/* Parameter 3: opcode (type: PT_ENUMFLAGS16) */
-	uint32_t opcode = (uint32_t)extract__syscall_argument(regs, 1);
+	uint32_t opcode = (uint32_t)extract__syscall_argument_direct(regs, 1, is_ia32);
 	ringbuf__store_u16(&ringbuf, (uint16_t)io_uring_register_opcodes_to_scap(opcode));
 
 	/* Parameter 4: arg (type: PT_UINT64) */
 	/* Here we push directly a pointer to userspace. `arg` is
 	 * pointer to `struct io_uring_rsrc_register`
 	 */
-	unsigned long arg = extract__syscall_argument(regs, 2);
+	unsigned long arg = extract__syscall_argument_direct(regs, 2, is_ia32);
 	ringbuf__store_u64(&ringbuf, arg);
 
 	/* Parameter 5: nr_args (type: PT_UINT32) */
-	uint32_t nr_args = (uint32_t)extract__syscall_argument(regs, 3);
+	uint32_t nr_args = (uint32_t)extract__syscall_argument_direct(regs, 3, is_ia32);
 	ringbuf__store_u32(&ringbuf, nr_args);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
