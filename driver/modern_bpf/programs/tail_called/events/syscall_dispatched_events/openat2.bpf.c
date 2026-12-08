@@ -24,9 +24,14 @@ int BPF_PROG(openat2_x, struct pt_regs *regs, long ret) {
 	dev_t dev = 0;
 	uint64_t ino = 0;
 	enum ppm_overlay ol = PPM_NOT_OVERLAY_FS;
+	uint32_t fmode_created = 0;
 
-	if(ret > 0) {
-		extract__dev_ino_overlay_from_fd(ret, &dev, &ino, &ol);
+	if(ret >= 0) {
+		struct file *f = extract__file_struct_from_fd(ret);
+		if(ret > 0) {
+			extract__dev_ino_overlay_from_file(f, &dev, &ino, &ol);
+		}
+		fmode_created = extract__fmode_created_from_file(f);
 	}
 
 	bool is_ia32 = extract__is_ia32_syscall_args();
@@ -55,7 +60,7 @@ int BPF_PROG(openat2_x, struct pt_regs *regs, long ret) {
 	/* Parameter 4: flags (type: PT_FLAGS32) */
 	uint32_t flags = open_flags_to_scap(how.flags);
 	/* update flags if file is created */
-	flags |= extract__fmode_created_from_fd(ret);
+	flags |= fmode_created;
 	if(ol == PPM_OVERLAY_UPPER) {
 		flags |= PPM_FD_UPPER_LAYER;
 	} else if(ol == PPM_OVERLAY_LOWER) {
