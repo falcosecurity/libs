@@ -54,13 +54,15 @@ int BPF_PROG(t1_open_by_handle_at_x, struct pt_regs *regs, long ret) {
 
 	uint32_t flags = (uint32_t)extract__syscall_argument(regs, 2);
 	flags = (uint32_t)open_flags_to_scap(flags);
+	struct file *f = NULL;
 	/* We collect dev, ino and overlay from the file descriptor only if it is valid */
 	if(ret > 0) {
-		extract__dev_ino_overlay_from_fd(ret, &dev, &ino, &ol);
+		f = extract__file_struct_from_fd(ret);
+		extract__dev_ino_overlay_from_file(f, &dev, &ino, &ol);
 
 		/* Parameter 3: flags (type: PT_FLAGS32) */
 		/* update flags if file is created */
-		flags |= extract__fmode_created_from_fd(ret);
+		flags |= extract__fmode_created_from_file(f);
 		if(ol == PPM_OVERLAY_UPPER) {
 			flags |= PPM_FD_UPPER_LAYER;
 		} else if(ol == PPM_OVERLAY_LOWER) {
@@ -72,7 +74,6 @@ int BPF_PROG(t1_open_by_handle_at_x, struct pt_regs *regs, long ret) {
 	/* We collect the file path from the file descriptor only if it is valid */
 	if(ret > 0) {
 		/* Parameter 4: path (type: PT_FSPATH) */
-		struct file *f = extract__file_struct_from_fd(ret);
 		auxmap__store_file_path(auxmap, f);
 	} else {
 		auxmap__store_empty_param(auxmap);
