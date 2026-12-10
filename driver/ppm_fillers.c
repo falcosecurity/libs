@@ -3393,6 +3393,10 @@ int f_sys_lseek_x(struct event_filler_arguments *args) {
 
 	/* Parameter 3: offset (type: PT_UINT64) */
 	syscall_get_arguments_deprecated(args, 1, 1, &val);
+	/* The ia32 `lseek` takes a signed 32-bit offset (`compat_off_t`). */
+	if(unlikely(args->compat)) {
+		val = (unsigned long)(long)(int32_t)val;
+	}
 	res = val_to_ring(args, val, 0, false, 0);
 	CHECK_RES(res);
 

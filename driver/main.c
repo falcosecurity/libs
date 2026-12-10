@@ -269,6 +269,8 @@ static inline nanoseconds ppm_nsecs(void) {
 #endif
 }
 
+static inline bool kmod_in_ia32_syscall(void);
+
 /* Fetches 6 arguments of the system call */
 inline void ppm_syscall_get_arguments(struct task_struct *task,
                                       struct pt_regs *regs,
@@ -277,6 +279,16 @@ inline void ppm_syscall_get_arguments(struct task_struct *task,
 	syscall_get_arguments(task, regs, 0, 6, args);
 #else
 	syscall_get_arguments(task, regs, args);
+#endif
+#if defined(CONFIG_X86_64) && defined(CONFIG_IA32_EMULATION)
+	/* `syscall_get_arguments()` returns the full registers, but the kernel only uses the low
+	 * 32 bits of each of them for ia32 syscalls. */
+	if(kmod_in_ia32_syscall()) {
+		int i;
+		for(i = 0; i < 6; i++) {
+			args[i] = (u32)args[i];
+		}
+	}
 #endif
 }
 
