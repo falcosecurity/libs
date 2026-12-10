@@ -507,3 +507,108 @@ TEST_F(sinsp_with_test_input, EVT_FILTER_rawarg_output_all_param_types) {
 	ASSERT_TRUE(json(evt, "evt.rawarg.tuple").isNull());
 #endif
 }
+
+// evt.rawarg.* hands the param over as the event stores it: an empty one still has a pointer, and
+// a malformed capture can leave one shorter than its type. Formatting must not read past it.
+TEST_F(sinsp_with_test_input, EVT_FILTER_rawarg_output_short_params) {
+	add_default_init_thread();
+	open_inspector();
+
+	auto text = [&](sinsp_evt* evt, const std::string& field) {
+		return format_rawarg(&m_inspector,
+		                     m_default_filterlist,
+		                     evt,
+		                     field,
+		                     sinsp_evt_formatter::OF_NORMAL);
+	};
+	auto json = [&](sinsp_evt* evt, const std::string& field) {
+		const auto output = format_rawarg(&m_inspector,
+		                                  m_default_filterlist,
+		                                  evt,
+		                                  field,
+		                                  sinsp_evt_formatter::OF_JSON);
+		Json::Value root;
+		Json::Reader reader;
+		EXPECT_TRUE(reader.parse(output, root)) << output;
+		EXPECT_TRUE(root.isMember(field)) << output;
+		return root[field];
+	};
+	// Shrink the last param of an event to `len` bytes, dropping the bytes after it.
+	auto truncate_last_param = [](scap_evt* evt, uint16_t len) {
+		uint8_t* last_len = reinterpret_cast<uint8_t*>(evt) + sizeof(scap_evt) +
+		                    (evt->nparams - 1) * sizeof(uint16_t);
+		uint16_t old_len;
+		memcpy(&old_len, last_len, sizeof(old_len));
+		memcpy(last_len, &len, sizeof(len));
+		evt->len -= old_len - len;
+	};
+
+	// Empty params, printed as 0 like the other numeric types.
+	SCAP_EMPTY_PARAMS_SET(empty_mode, 2);
+	auto evt = add_event_advance_ts_with_empty_params(increasing_ts(),
+	                                                  INIT_TID,
+	                                                  PPME_SYSCALL_CHMOD_X,
+	                                                  &empty_mode,
+	                                                  3,
+	                                                  (int64_t)0,
+	                                                  "/tmp/file",
+	                                                  empty_value<uint32_t>());
+	ASSERT_EQ(text(evt, "evt.rawarg.mode"), "0");
+	ASSERT_EQ(json(evt, "evt.rawarg.mode"), Json::Value("0"));
+
+	SCAP_EMPTY_PARAMS_SET(empty_sig, 2);
+	evt = add_event_advance_ts_with_empty_params(increasing_ts(),
+	                                             INIT_TID,
+	                                             PPME_SYSCALL_KILL_X,
+	                                             &empty_sig,
+	                                             3,
+	                                             (int64_t)0,
+	                                             (int64_t)1234,
+	                                             empty_value<uint8_t>());
+	ASSERT_EQ(text(evt, "evt.rawarg.sig"), "0");
+	ASSERT_EQ(json(evt, "evt.rawarg.sig"), Json::Value(0));
+
+	const std::vector<uint8_t> fds{0x1, 0x0, 0x16, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0};
+	SCAP_EMPTY_PARAMS_SET(empty_sigmask, 3);
+	evt = add_event_advance_ts_with_empty_params(increasing_ts(),
+	                                             INIT_TID,
+	                                             PPME_SYSCALL_PPOLL_X,
+	                                             &empty_sigmask,
+	                                             4,
+	                                             (int64_t)1,
+	                                             scap_const_sized_buffer{fds.data(), fds.size()},
+	                                             (uint64_t)1000,
+	                                             empty_value<uint32_t>());
+	ASSERT_EQ(text(evt, "evt.rawarg.sigmask"), "0");
+	ASSERT_EQ(json(evt, "evt.rawarg.sigmask"), Json::Value(0));
+
+	// Truncated params have no value.
+	auto ts = increasing_ts();
+	auto raw = add_event(ts,
+	                     INIT_TID,
+	                     PPME_SYSCALL_CHMOD_X,
+	                     3,
+	                     (int64_t)0,
+	                     "/tmp/file",
+	                     (uint32_t)0755);
+	truncate_last_param(raw, 2);
+	evt = advance_ts_get_event(ts);
+	ASSERT_NE(evt, nullptr);
+	ASSERT_EQ(text(evt, "evt.rawarg.mode"), "<NA>");
+	ASSERT_TRUE(json(evt, "evt.rawarg.mode").isNull());
+
+	ts = increasing_ts();
+	raw = add_event(ts,
+	                INIT_TID,
+	                PPME_SYSCALL_PPOLL_X,
+	                4,
+	                (int64_t)1,
+	                scap_const_sized_buffer{fds.data(), fds.size()},
+	                (uint64_t)1000,
+	                (uint32_t)0x4002);
+	truncate_last_param(raw, 1);
+	evt = advance_ts_get_event(ts);
+	ASSERT_NE(evt, nullptr);
+	ASSERT_EQ(text(evt, "evt.rawarg.sigmask"), "<NA>");
+	ASSERT_TRUE(json(evt, "evt.rawarg.sigmask").isNull());
+}

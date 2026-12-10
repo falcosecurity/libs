@@ -132,11 +132,17 @@ Json::Value sinsp_filter_check::rawval_to_json(uint8_t* rawval,
 			return rawval_to_string(rawval, ptype, print_format, len);
 		}
 
+	case PT_SIGTYPE:
+		// evt.rawarg.* hands this over straight from the event, where an empty param still has a
+		// pointer: don't read from it. rawval_to_string prints it as 0 too.
+		if(len == 0 && (print_format == PF_DEC || print_format == PF_ID)) {
+			return 0;
+		}
+		[[fallthrough]];
 	case PT_L4PROTO:  // This can be resolved in the future
 	case PT_UINT8:
 	case PT_FLAGS8:
 	case PT_ENUMFLAGS8:
-	case PT_SIGTYPE:
 		if(print_format == PF_DEC || print_format == PF_ID) {
 			return *(uint8_t*)rawval;
 		} else if(print_format == PF_OCT || print_format == PF_HEX) {
@@ -159,13 +165,22 @@ Json::Value sinsp_filter_check::rawval_to_json(uint8_t* rawval,
 			return Json::nullValue;
 		}
 
+	case PT_MODE:
+	case PT_SIGSET:
+		// evt.rawarg.* hands these over straight from the event, where the param can be empty
+		// (and still have a pointer) or, in a malformed capture, shorter than 4 bytes.
+		if(len != 0 && len < sizeof(uint32_t)) {
+			return Json::nullValue;
+		}
+		if(len == 0 && (print_format == PF_DEC || print_format == PF_ID)) {
+			return 0u;
+		}
+		[[fallthrough]];
 	case PT_UINT32:
 	case PT_FLAGS32:
 	case PT_ENUMFLAGS32:
 	case PT_UID:
 	case PT_GID:
-	case PT_MODE:
-	case PT_SIGSET:
 		if(print_format == PF_DEC || print_format == PF_ID) {
 			return rawval_cast<uint32_t>(rawval);
 		} else if(print_format == PF_OCT || print_format == PF_HEX) {
@@ -363,13 +378,19 @@ char* sinsp_filter_check::rawval_to_string(uint8_t* rawval,
 		         prfmt,
 		         rawval_cast<uint16_t>(rawval));
 		return m_getpropertystr_storage.data();
+	case PT_MODE:
+	case PT_SIGSET:
+		// evt.rawarg.* hands these over straight from the event, where a malformed capture can
+		// leave the param shorter than 4 bytes: there is no value to print then.
+		if(len != 0 && len < sizeof(uint32_t)) {
+			return NULL;
+		}
+		[[fallthrough]];
 	case PT_UINT32:
 	case PT_FLAGS32:
 	case PT_ENUMFLAGS32:
 	case PT_UID:
 	case PT_GID:
-	case PT_MODE:
-	case PT_SIGSET:
 		if(len == 0) {
 			return (char*)"0";
 		}
