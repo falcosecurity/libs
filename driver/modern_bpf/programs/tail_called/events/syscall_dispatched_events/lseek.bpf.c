@@ -31,6 +31,10 @@ int BPF_PROG(lseek_x, struct pt_regs *regs, long ret) {
 
 	/* Parameter 3: offset (type: PT_UINT64) */
 	unsigned long offset = extract__syscall_argument_direct(regs, 1, is_ia32);
+	/* The ia32 `lseek` takes a signed 32-bit offset (`compat_off_t`). */
+	if(is_ia32) {
+		offset = (unsigned long)(long)(int32_t)offset;
+	}
 	ringbuf__store_u64(&ringbuf, offset);
 
 	/* Parameter 4: whence (type: PT_ENUMFLAGS8) */

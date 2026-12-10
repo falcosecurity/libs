@@ -105,19 +105,21 @@ static __always_inline bool bpf_in_ia32_syscall() {
 static __always_inline unsigned long extract__ia32_kprobe_syscall_argument(struct pt_regs *regs,
                                                                            int idx) {
 #if defined(__TARGET_ARCH_x86)
+	/* The kernel only uses the low 32 bits of each register for ia32 syscalls
+	 * (__SC_COMPAT_CAST); a 64-bit caller can put anything in the upper half. */
 	switch(idx) {
 	case 0:
-		return BPF_CORE_READ(regs, bx);
+		return (uint32_t)BPF_CORE_READ(regs, bx);
 	case 1:
-		return BPF_CORE_READ(regs, cx);
+		return (uint32_t)BPF_CORE_READ(regs, cx);
 	case 2:
-		return BPF_CORE_READ(regs, dx);
+		return (uint32_t)BPF_CORE_READ(regs, dx);
 	case 3:
-		return BPF_CORE_READ(regs, si);
+		return (uint32_t)BPF_CORE_READ(regs, si);
 	case 4:
-		return BPF_CORE_READ(regs, di);
+		return (uint32_t)BPF_CORE_READ(regs, di);
 	case 5:
-		return BPF_CORE_READ(regs, bp);
+		return (uint32_t)BPF_CORE_READ(regs, bp);
 	default:
 		return 0;
 	}
@@ -141,19 +143,21 @@ static __always_inline unsigned long extract__syscall_argument_direct(struct pt_
                                                                       bool is_ia32) {
 #if defined(__TARGET_ARCH_x86)
 	if(is_ia32) {
+		/* The kernel only uses the low 32 bits of each register for ia32 syscalls
+		 * (__SC_COMPAT_CAST); a 64-bit caller can put anything in the upper half. */
 		switch(idx) {
 		case 0:
-			return regs->bx;
+			return (uint32_t)regs->bx;
 		case 1:
-			return regs->cx;
+			return (uint32_t)regs->cx;
 		case 2:
-			return regs->dx;
+			return (uint32_t)regs->dx;
 		case 3:
-			return regs->si;
+			return (uint32_t)regs->si;
 		case 4:
-			return regs->di;
+			return (uint32_t)regs->di;
 		case 5:
-			return regs->bp;
+			return (uint32_t)regs->bp;
 		default:
 			return 0;
 		}
