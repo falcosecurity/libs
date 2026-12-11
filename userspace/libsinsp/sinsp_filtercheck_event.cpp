@@ -710,7 +710,7 @@ uint8_t* sinsp_filter_check_event::extract_abspath(sinsp_evt* evt, uint32_t* len
 	} else if(etype == PPME_SYSCALL_MKDIRAT_X) {
 		dirfdarg = "dirfd";
 		patharg = "path";
-	} else if(etype == PPME_SYSCALL_FCHMODAT_X) {
+	} else if(etype == PPME_SYSCALL_FCHMODAT_X || etype == PPME_SYSCALL_FCHMODAT2_X) {
 		dirfdarg = "dirfd";
 		patharg = "filename";
 	} else if(etype == PPME_SYSCALL_FCHOWNAT_X) {

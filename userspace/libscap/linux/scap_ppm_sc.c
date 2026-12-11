@@ -262,7 +262,6 @@ static const ppm_sc_code *g_events_to_sc_map[] = {
                                            PPM_SC_READDIR,
                                            PPM_SC_S390_STHYI,
                                            PPM_SC_CACHESTAT,
-                                           PPM_SC_FCHMODAT2,
                                            PPM_SC_MAP_SHADOW_STACK,
                                            PPM_SC_RISCV_FLUSH_ICACHE,
                                            PPM_SC_RISCV_HWPROBE,
@@ -536,7 +535,6 @@ static const ppm_sc_code *g_events_to_sc_map[] = {
                                            PPM_SC_SIGRETURN,
                                            PPM_SC_S390_GUARDED_STORAGE,
                                            PPM_SC_CACHESTAT,
-                                           PPM_SC_FCHMODAT2,
                                            PPM_SC_MAP_SHADOW_STACK,
                                            PPM_SC_RISCV_FLUSH_ICACHE,
                                            PPM_SC_RISCV_HWPROBE,
@@ -1033,6 +1031,8 @@ static const ppm_sc_code *g_events_to_sc_map[] = {
         [PPME_SYSCALL_CLOSE_RANGE_X] = (ppm_sc_code[]){PPM_SC_CLOSE_RANGE, -1},
         [PPME_SYSCALL_KEYCTL_E] = NULL,
         [PPME_SYSCALL_KEYCTL_X] = (ppm_sc_code[]){PPM_SC_KEYCTL, -1},
+        [PPME_SYSCALL_FCHMODAT2_E] = NULL,
+        [PPME_SYSCALL_FCHMODAT2_X] = (ppm_sc_code[]){PPM_SC_FCHMODAT2, -1},
 };
 
 #if defined(__GNUC__) || (__STDC_VERSION__ >= 201112L)
