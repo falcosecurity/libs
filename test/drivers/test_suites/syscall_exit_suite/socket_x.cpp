@@ -106,7 +106,9 @@ TEST(SyscallExit, socketX_ia32_socketcall_upper_bits_ignored) {
 	 * succeed. */
 	uint32_t real_args[3] = {AF_UNSPEC, SOCK_DGRAM, 0};
 	uint32_t decoy_args[3] = {AF_UNIX, SOCK_STREAM, 0};
-	if(!ia32_upper_bits_map(real_args, decoy_args, sizeof(real_args))) {
+	/* Scoped: `assert_syscall_state()` below can skip the test (`clone3` returning `ENOSYS`). */
+	ia32_upper_bits_mapping mapping(real_args, decoy_args, sizeof(real_args));
+	if(!mapping.mapped()) {
 		GTEST_SKIP() << "cannot map the test pages at their fixed addresses";
 	}
 
@@ -150,8 +152,6 @@ TEST(SyscallExit, socketX_ia32_socketcall_upper_bits_ignored) {
 	/*=============================== TRIGGER SYSCALL ===========================*/
 
 	evt_test->disable_capture();
-
-	ia32_upper_bits_unmap();
 
 	if(!__WIFEXITED(status)) {
 		FAIL() << "The child did not exit normally (status " << status << ")" << std::endl;

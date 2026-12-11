@@ -27,7 +27,8 @@ int BPF_PROG(process_vm_readv_x, struct pt_regs *regs, long ret) {
 	auxmap__store_s64_param(auxmap, ret);
 
 	/* Parameter 2: pid (type: PT_PID) */
-	int64_t pid = extract__syscall_argument_direct(regs, 0, is_ia32);
+	/* `pid_t` in the syscall signature: sign-extend it. */
+	int64_t pid = (int32_t)extract__syscall_argument_direct(regs, 0, is_ia32);
 	auxmap__store_s64_param(auxmap, pid);
 
 	if(ret > 0) {

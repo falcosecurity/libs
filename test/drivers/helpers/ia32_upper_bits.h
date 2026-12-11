@@ -29,6 +29,7 @@
 #define IA32_NR_OPEN 5
 #define IA32_NR_GETPID 20
 #define IA32_NR_LSEEK 19
+#define IA32_NR_POLL 168
 #define IA32_NR_SOCKETCALL 102
 
 /* Map the two pages and copy `len` bytes of `real` into the low one and of `decoy` into the high
@@ -81,6 +82,27 @@ static inline void ia32_upper_bits_unmap() {
 	munmap((void*)IA32_UPPER_BITS_LOW_ADDR, IA32_UPPER_BITS_PAGE_SIZE);
 	munmap((void*)IA32_UPPER_BITS_HIGH_ADDR, IA32_UPPER_BITS_PAGE_SIZE);
 }
+
+/* Scoped `ia32_upper_bits_map()`: the pages are unmapped when the object goes out of scope, also
+ * when the test returns early (e.g. `GTEST_SKIP()` or a fatal assertion). Otherwise the fixed
+ * addresses would stay taken, and every later test needing them would be skipped. */
+class ia32_upper_bits_mapping {
+public:
+	ia32_upper_bits_mapping(const void* real, const void* decoy, size_t len):
+	        m_mapped(ia32_upper_bits_map(real, decoy, len)) {}
+	~ia32_upper_bits_mapping() {
+		if(m_mapped) {
+			ia32_upper_bits_unmap();
+		}
+	}
+	ia32_upper_bits_mapping(const ia32_upper_bits_mapping&) = delete;
+	ia32_upper_bits_mapping& operator=(const ia32_upper_bits_mapping&) = delete;
+
+	bool mapped() const { return m_mapped; }
+
+private:
+	bool m_mapped;
+};
 
 /* ia32 syscall `nr` through `int $0x80` with the given full 64-bit `rbx`, `rcx` and `rdx`.
  * Returns the raw syscall return value (`-errno` on failure). */

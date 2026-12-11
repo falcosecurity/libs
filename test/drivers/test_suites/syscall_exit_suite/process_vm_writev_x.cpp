@@ -128,4 +128,53 @@ TEST(SyscallExit, process_vm_writevX_success) {
 
 	evt_test->assert_num_params_pushed(3);
 }
+
+/* `pid_t` is an `int` in the syscall signature, so the kernel only uses the low 32 bits of the
+ * register: `0xffffffff` is the pid `-1`, and the driver must report it as `-1`, not
+ * `4294967295`.
+ */
+TEST(SyscallExit, process_vm_writevX_negative_pid) {
+	auto evt_test = get_syscall_event_test(__NR_process_vm_writev, EXIT_EVENT);
+
+	evt_test->enable_capture();
+
+	/*=============================== TRIGGER SYSCALL ===========================*/
+
+	/* Setting the iov to NULL will cause the failure of the syscall. */
+	iovec* iov = NULL;
+	int32_t iovcnt = 7;
+	unsigned long pid_reg = (uint32_t)-1;
+
+	size_t res = syscall(__NR_process_vm_writev, pid_reg, iov, iovcnt, iov, iovcnt, 0);
+	assert_syscall_state(SYSCALL_FAILURE, "process_vm_writev", res, EQUAL, -1);
+
+	/*=============================== TRIGGER SYSCALL ===========================*/
+
+	evt_test->disable_capture();
+
+	evt_test->assert_event_presence();
+
+	if(HasFatalFailure()) {
+		return;
+	}
+
+	evt_test->parse_event();
+
+	evt_test->assert_header();
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	/* Parameter 1: res (type: PT_INT64) */
+	evt_test->assert_numeric_param(1, (int64_t)-1, LESS_EQUAL);
+
+	/* Parameter 2: pid (type: PT_PID) */
+	evt_test->assert_numeric_param(2, (int64_t)-1);
+
+	/* Parameter 3: data (type: PT_BYTEBUF)*/
+	evt_test->assert_empty_param(3);
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	evt_test->assert_num_params_pushed(3);
+}
 #endif
