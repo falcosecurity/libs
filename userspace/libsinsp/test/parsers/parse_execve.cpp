@@ -199,3 +199,32 @@ TEST_F(sinsp_with_test_input, EXECVE_check_pgid_population) {
 }
 
 /*=============================== EXECVE ===========================*/
+
+/* A positive return value means that the syscall was not an exec (e.g. an ia32 syscall with the
+ * x86-64 `execve` number): the thread must keep its identity.
+ */
+TEST_F(sinsp_with_test_input, EXECVE_positive_return_value_is_not_an_exec) {
+	DEFAULT_TREE
+
+	auto p6_t1_tinfo = m_inspector.m_thread_manager->find_thread(p6_t1_tid, true).get();
+	ASSERT_TRUE(p6_t1_tinfo);
+	const std::string comm = p6_t1_tinfo->get_comm();
+	const std::string exe = p6_t1_tinfo->get_exe();
+	const std::string exepath = p6_t1_tinfo->get_exepath();
+	const auto args = p6_t1_tinfo->m_args;
+	ASSERT_NE(comm, "forged-exe");
+
+	generate_execve_enter_and_exit_event(3,
+	                                     p6_t1_tid,
+	                                     p6_t1_tid,
+	                                     p6_t1_pid,
+	                                     p6_t1_ptid,
+	                                     "/usr/bin/forged-exe",
+	                                     "forged-exe",
+	                                     "/usr/bin/forged-exe");
+
+	ASSERT_EQ(p6_t1_tinfo->get_comm(), comm);
+	ASSERT_EQ(p6_t1_tinfo->get_exe(), exe);
+	ASSERT_EQ(p6_t1_tinfo->get_exepath(), exepath);
+	ASSERT_EQ(p6_t1_tinfo->m_args, args);
+}
