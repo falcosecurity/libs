@@ -34,7 +34,7 @@ int BPF_PROG(poll_x, struct pt_regs *regs, long ret) {
 
 	/* Parameter 3: timeout (type: PT_INT64) */
 	/* This is an `int` in the syscall signature but we push it as an `int64` */
-	uint32_t timeout_msecs = (int32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
+	int32_t timeout_msecs = (int32_t)extract__syscall_argument_direct(regs, 2, is_ia32);
 	auxmap__store_s64_param(auxmap, (int64_t)timeout_msecs);
 
 	/*=============================== COLLECT PARAMETERS  ===========================*/
