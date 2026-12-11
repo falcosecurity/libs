@@ -470,17 +470,12 @@ static __always_inline uint64_t extract__epoch_ns_from_time(struct timespec64 ti
 }
 
 /**
- * \brief Extract the file mode created flag from a file descriptor.
+ * \brief Extract the file mode created flag from a `struct file *`.
  *
- * @param fd generic file descriptor.
+ * @param f pointer to the file struct.
  * @return PPM_O_F_CREATED if file is created.
  */
-static __always_inline uint32_t extract__fmode_created_from_fd(int32_t fd) {
-	if(fd < 0) {
-		return 0;
-	}
-
-	struct file *f = extract__file_struct_from_fd(fd);
+static __always_inline uint32_t extract__fmode_created_from_file(struct file *f) {
 	if(!f) {
 		return 0;
 	}
@@ -491,6 +486,20 @@ static __always_inline uint32_t extract__fmode_created_from_fd(int32_t fd) {
 		return PPM_O_F_CREATED;
 
 	return 0;
+}
+
+/**
+ * \brief Extract the file mode created flag from a file descriptor.
+ *
+ * @param fd generic file descriptor.
+ * @return PPM_O_F_CREATED if file is created.
+ */
+static __always_inline uint32_t extract__fmode_created_from_fd(int32_t fd) {
+	if(fd < 0) {
+		return 0;
+	}
+
+	return extract__fmode_created_from_file(extract__file_struct_from_fd(fd));
 }
 
 /**
@@ -1003,6 +1012,30 @@ static __always_inline bool extract__exe_from_memfd(struct file *file) {
 }
 
 /**
+ * \brief Extract the device number, inode number and overlay layer from a `struct file *`.
+ *
+ * @param f pointer to the file struct.
+ * @param dev pointer to the device number we have to fill.
+ * @param ino pointer to the inode number we have to fill.
+ * @param ol pointer to the overlay layer we have to fill.
+ */
+static __always_inline void extract__dev_ino_overlay_from_file(struct file *f,
+                                                               dev_t *dev,
+                                                               uint64_t *ino,
+                                                               enum ppm_overlay *ol) {
+	if(!f) {
+		return;
+	}
+
+	struct inode *i = extract__inode_from_file(f);
+	*ol = extract__overlay_layer(f);
+
+	BPF_CORE_READ_INTO(dev, i, i_sb, s_dev);
+	*dev = encode_dev(*dev);
+	BPF_CORE_READ_INTO(ino, i, i_ino);
+}
+
+/**
  * \brief Extract the device number and the inode number from a file descriptor.
  *
  * @param fd generic file descriptor.
@@ -1014,17 +1047,7 @@ static __always_inline void extract__dev_ino_overlay_from_fd(int32_t fd,
                                                              dev_t *dev,
                                                              uint64_t *ino,
                                                              enum ppm_overlay *ol) {
-	struct file *f = extract__file_struct_from_fd(fd);
-	if(!f) {
-		return;
-	}
-
-	struct inode *i = extract__inode_from_file(f);
-	*ol = extract__overlay_layer(f);
-
-	BPF_CORE_READ_INTO(dev, i, i_sb, s_dev);
-	*dev = encode_dev(*dev);
-	BPF_CORE_READ_INTO(ino, i, i_ino);
+	extract__dev_ino_overlay_from_file(extract__file_struct_from_fd(fd), dev, ino, ol);
 }
 
 /* log(NGROUPS_MAX) = log(65536) */
