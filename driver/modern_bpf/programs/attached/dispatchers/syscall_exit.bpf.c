@@ -172,9 +172,6 @@ static __always_inline bool sampling_logic_exit(void *ctx, uint32_t id) {
 	return false;
 }
 
-#define X86_64_NR_EXECVE 59
-#define X86_64_NR_EXECVEAT 322
-
 /* From linux tree: /include/trace/events/syscall.h
  * TP_PROTO(struct pt_regs *regs, long ret),
  */
@@ -201,16 +198,16 @@ int BPF_PROG(sys_exit, struct pt_regs *regs, long ret) {
 			socketcall_syscall_id = __NR_ia32_socketcall;
 		} else {
 			/*
-			 * When a process does execve from 64bit to 32bit, TS_COMPAT is marked true
-			 * but the id of the syscall is __NR_execve, so to correctly parse it we need to
-			 * use 64bit syscall table. On 32bit __NR_execve is equal to __NR_ia32_oldolduname
-			 * which is a very old syscall, not used anymore by most applications
+			 * When a 64-bit process executes a 32-bit binary, TS_COMPAT is already set at the
+			 * exit of the `execve`/`execveat`, but the kernel (since 4.12, which the modern probe
+			 * always runs on) also rewrites the syscall id to the ia32 `execve` one
+			 * (`__set_personality_ia32()`), so the ia32 table is the right one for every id.
+			 * Numbers like 59 and 322 are the x86-64 `execve`/`execveat` but the ia32
+			 * `oldolduname`/`timerfd_create`.
 			 */
-			if(syscall_id != X86_64_NR_EXECVE && syscall_id != X86_64_NR_EXECVEAT) {
-				syscall_id = maps__ia32_to_64(syscall_id);
-				if(syscall_id == (uint32_t)-1) {
-					return 0;
-				}
+			syscall_id = maps__ia32_to_64(syscall_id);
+			if(syscall_id == (uint32_t)-1) {
+				return 0;
 			}
 		}
 #else

@@ -1,5 +1,8 @@
 #include "../../event_class/event_class.h"
 
+#include <sys/utsname.h>
+#include <time.h>
+
 #if defined(__x86_64__)
 TEST(Actions, ia32)
 {
@@ -679,6 +682,177 @@ TEST(Actions, ia32_socketcall_sendto)
 
 	evt_test->assert_num_params_pushed(5);
 }
+#endif
+
+/* Before 4.12 the kernel does not rewrite the syscall id at the exit of a 64-bit to 32-bit exec, so
+ * the kernel module still dispatches the ia32 ids equal to the x86-64 `execve` (59) and `execveat`
+ * (322) ones as those system calls.
+ */
+static inline bool kmod_keeps_x86_64_exec_ids(event_test* evt_test)
+{
+	struct utsname uts = {};
+	int major = 0;
+	int minor = 0;
+	return evt_test->is_kmod_engine() && uname(&uts) == 0 &&
+	       sscanf(uts.release, "%d.%d", &major, &minor) == 2 && (major < 4 || (major == 4 && minor < 12));
+}
+
+#if defined(__NR_timerfd_create) && defined(__NR_execveat)
+/* The ia32 `timerfd_create` (322) is the x86-64 `execveat` number: it must be dispatched as a
+ * `timerfd_create`.
+ */
+TEST(Actions, ia32_timerfd_create_x)
+{
+	auto evt_test = get_syscall_event_test(__NR_timerfd_create, EXIT_EVENT);
+
+	if(kmod_keeps_x86_64_exec_ids(evt_test.get()))
+	{
+		GTEST_SKIP() << "the kernel module keeps 322 as execveat before 4.12" << std::endl;
+	}
+
+	evt_test->enable_capture();
+
+	/*=============================== TRIGGER SYSCALL  ===========================*/
+	pid_t ret_pid = syscall(__NR_fork);
+	if(ret_pid == 0)
+	{
+		const char* argv[] = {"ia32", "__NR_timerfd_create", NULL};
+		const char* envp[] = {NULL};
+		syscall(__NR_execve, "${CMAKE_CURRENT_BINARY_DIR}/ia32", argv, envp);
+		exit(EXIT_FAILURE);
+	}
+	assert_syscall_state(SYSCALL_SUCCESS, "fork", ret_pid, NOT_EQUAL, -1);
+	int status = 0;
+	int options = 0;
+	assert_syscall_state(SYSCALL_SUCCESS, "wait4", syscall(__NR_wait4, ret_pid, &status, options, NULL), NOT_EQUAL,
+			     -1);
+
+	if(__WIFSIGNALED(status) != 0 || __WEXITSTATUS(status) == 255)
+	{
+		FAIL() << "The ia32 timerfd_create failed..." << std::endl;
+	}
+	/* The helper exits with the new fd. */
+	int64_t fd = __WEXITSTATUS(status);
+
+	/* Disable the capture: no more events from now. */
+	evt_test->disable_capture();
+
+	evt_test->assert_event_presence(ret_pid);
+
+	if(HasFatalFailure())
+	{
+		return;
+	}
+
+	evt_test->parse_event();
+	evt_test->assert_header();
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	/* Parameter 1: res (type: PT_FD) */
+	evt_test->assert_numeric_param(1, fd);
+
+	/* Parameter 2: clockid (type: PT_UINT8) */
+	evt_test->assert_numeric_param(2, (uint8_t)CLOCK_MONOTONIC);
+
+	/* Parameter 3: flags (type: PT_FLAGS8) */
+	evt_test->assert_numeric_param(3, (uint8_t)0);
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	evt_test->assert_num_params_pushed(3);
+}
+
+/* The ia32 `timerfd_create` (322) must not be reported as an `execveat`. */
+TEST(Actions, ia32_timerfd_create_is_not_an_execveat_x)
+{
+	auto evt_test = get_syscall_event_test(__NR_execveat, EXIT_EVENT);
+
+	evt_test->enable_capture();
+
+	/*=============================== TRIGGER SYSCALL  ===========================*/
+	pid_t ret_pid = syscall(__NR_fork);
+	if(ret_pid == 0)
+	{
+		const char* argv[] = {"ia32", "__NR_timerfd_create", NULL};
+		const char* envp[] = {NULL};
+		syscall(__NR_execve, "${CMAKE_CURRENT_BINARY_DIR}/ia32", argv, envp);
+		exit(EXIT_FAILURE);
+	}
+	assert_syscall_state(SYSCALL_SUCCESS, "fork", ret_pid, NOT_EQUAL, -1);
+	int status = 0;
+	int options = 0;
+	assert_syscall_state(SYSCALL_SUCCESS, "wait4", syscall(__NR_wait4, ret_pid, &status, options, NULL), NOT_EQUAL,
+			     -1);
+
+	if(__WIFSIGNALED(status) != 0 || __WEXITSTATUS(status) == 255)
+	{
+		FAIL() << "The ia32 timerfd_create failed..." << std::endl;
+	}
+
+	/* Disable the capture: no more events from now. */
+	evt_test->disable_capture();
+
+	/* The helper is started with `execve`, so no `execveat` exit event at all. */
+	evt_test->assert_event_absence(ret_pid);
+}
+#endif
+
+#ifdef __NR_execve
+/* The ia32 `oldolduname` (59) is the x86-64 `execve` number: it must not be reported as an
+ * `execve`.
+ */
+TEST(Actions, ia32_oldolduname_is_not_an_execve_x)
+{
+	auto evt_test = get_syscall_event_test(__NR_execve, EXIT_EVENT);
+
+	if(kmod_keeps_x86_64_exec_ids(evt_test.get()))
+	{
+		GTEST_SKIP() << "the kernel module keeps 59 as execve before 4.12" << std::endl;
+	}
+
+	evt_test->enable_capture();
+
+	/*=============================== TRIGGER SYSCALL  ===========================*/
+	pid_t ret_pid = syscall(__NR_fork);
+	if(ret_pid == 0)
+	{
+		const char* argv[] = {"ia32", "__NR_oldolduname", NULL};
+		const char* envp[] = {NULL};
+		syscall(__NR_execve, "${CMAKE_CURRENT_BINARY_DIR}/ia32", argv, envp);
+		exit(EXIT_FAILURE);
+	}
+	assert_syscall_state(SYSCALL_SUCCESS, "fork", ret_pid, NOT_EQUAL, -1);
+	int status = 0;
+	int options = 0;
+	assert_syscall_state(SYSCALL_SUCCESS, "wait4", syscall(__NR_wait4, ret_pid, &status, options, NULL), NOT_EQUAL,
+			     -1);
+
+	if(__WEXITSTATUS(status) == EXIT_FAILURE || __WIFSIGNALED(status) != 0)
+	{
+		FAIL() << "Fork failed..." << std::endl;
+	}
+
+	/* Disable the capture: no more events from now. */
+	evt_test->disable_capture();
+
+	/* The first `execve` exit event of the child is the one that starts the helper. */
+	evt_test->assert_event_presence(ret_pid);
+
+	if(HasFatalFailure())
+	{
+		return;
+	}
+
+	evt_test->parse_event();
+
+	/* Parameter 1: res (type: PT_ERRNO) */
+	evt_test->assert_numeric_param(1, (int64_t)0);
+
+	/* The `oldolduname` that follows must not be reported as a second (failed) `execve`. */
+	evt_test->assert_event_absence(ret_pid);
+}
+
 #endif
 
 #endif

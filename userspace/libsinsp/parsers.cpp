@@ -1448,8 +1448,10 @@ void sinsp_parser::parse_execve_exit(sinsp_evt &evt, sinsp_parser_verdict &verdi
 	/* Some architectures like s390x send a `PPME_SYSCALL_EXECVEAT_X` exit event
 	 * when the `execveat` syscall succeeds, for this reason, we need to manage also
 	 * this event in the parser.
+	 * A real exec returns 0 on success: anything else is a failure, or a syscall that is not an
+	 * exec at all (e.g. an ia32 syscall with the same number), and must not change the thread.
 	 */
-	if(evt.get_syscall_return_value() < 0) {
+	if(evt.get_syscall_return_value() != 0) {
 		return;
 	}
 
