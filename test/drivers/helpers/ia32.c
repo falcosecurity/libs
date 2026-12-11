@@ -15,6 +15,7 @@
 #include <linux/net.h> /* Definition of SYS_* constants */
 #include <arpa/inet.h>
 #include <errno.h>
+#include <time.h>
 #include <event_class/network_utils.h>
 
 #ifdef __NR_openat2
@@ -92,6 +93,21 @@ int main(int argc, char** argv) {
 
 #ifdef __NR_time
 		TRY_SYSCALL(__NR_time, NULL)
+#endif
+
+#ifdef __NR_oldolduname
+		/* ia32 59: the x86-64 `execve` number. Fails with EFAULT. */
+		TRY_SYSCALL(__NR_oldolduname, NULL)
+#endif
+
+#ifdef __NR_timerfd_create
+		/* ia32 322: the x86-64 `execveat` number. The exit code is the new fd, so that the test
+		 * can check the `res` of the event (255 on failure). */
+		if(strcmp(argv[1], "__NR_timerfd_create") == 0) {
+			long fd = syscall(__NR_timerfd_create, CLOCK_MONOTONIC, 0);
+			printf("--> Test_ia32 called '__NR_timerfd_create'\n");
+			return (fd < 0 || fd > 254) ? 255 : (int)fd;
+		}
 #endif
 	} else if(argc == 3) {
 		/* This if case is used to manage socketcall, we look at argv[2] in this case */
