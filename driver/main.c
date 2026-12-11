@@ -2091,9 +2091,11 @@ static __always_inline bool kmod_drop_syscall_exit_events(long ret, ppm_event_co
 	case PPME_SYSCALL_EXECVE_19_X:
 	case PPME_SYSCALL_EXECVEAT_X:
 		/* We collect execve-family successful exit events through a dedicated `sched_process_exec`
-		 * tracepoint , so we can ignore them here.
+		 * tracepoint , so we can ignore them here. A real exec never returns a positive value: a
+		 * positive `ret` means that the syscall was not an exec (e.g. an ia32 syscall with the same
+		 * number), so drop it too.
 		 */
-		return ret == 0;
+		return ret >= 0;
 	default:
 		break;
 	}
@@ -2130,17 +2132,20 @@ TRACEPOINT_PROBE(syscall_exit_probe, struct pt_regs *regs, long ret) {
 			socketcall_syscall_id = __NR_ia32_socketcall;
 		} else {
 			/*
-			 * When a process does execve from 64bit to 32bit, TS_COMPAT is marked true
-			 * but the id of the syscall is __NR_execve, so to correctly parse it we need to
-			 * use 64bit syscall table. On 32bit __NR_execve is equal to __NR_ia32_oldolduname
-			 * which is a very old syscall, not used anymore by most applications
+			 * When a 64-bit process executes a 32-bit binary, TS_COMPAT is already set at the
+			 * exit of the `execve`/`execveat`. Since 4.12 the kernel also rewrites the syscall id
+			 * to the ia32 `execve` one (`__set_personality_ia32()`), so the ia32 table is the
+			 * right one for every id. Before 4.12 the id stays the 64-bit one, which is also a
+			 * valid ia32 number (59 is `oldolduname`, 322 `timerfd_create`): keep it as is there.
 			 */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
 #ifdef __NR_execveat
 			if(event_data.event_info.syscall_data.id != __NR_execve &&
 			   event_data.event_info.syscall_data.id != __NR_execveat)
 #else
 			if(event_data.event_info.syscall_data.id != __NR_execve)
 #endif
+#endif /* LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0) */
 			{
 				event_data.event_info.syscall_data.id =
 				        g_ia32_64_map[event_data.event_info.syscall_data.id];

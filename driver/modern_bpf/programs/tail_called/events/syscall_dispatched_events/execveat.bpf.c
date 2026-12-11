@@ -18,8 +18,11 @@ int BPF_PROG(execveat_x, struct pt_regs *regs, long ret) {
 	 * program on `sched/sched_process_exec` (see comment on `sched_p_exec` in
 	 * `driver/modern_bpf/programs/attached/events/sched_process_exec.bpf.c`). A successful
 	 * `execveat` call is identified by `ret == 0`.
+	 *
+	 * A real exec never returns a positive value: a positive `ret` means that the syscall was
+	 * not an exec (e.g. an ia32 syscall with the same number), so drop it too.
 	 */
-	if(ret == 0) {
+	if(ret >= 0) {
 		return 0;
 	}
 
