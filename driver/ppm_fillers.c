@@ -3393,6 +3393,10 @@ int f_sys_lseek_x(struct event_filler_arguments *args) {
 
 	/* Parameter 3: offset (type: PT_UINT64) */
 	syscall_get_arguments_deprecated(args, 1, 1, &val);
+	/* The ia32 `lseek` takes a signed 32-bit offset (`compat_off_t`). */
+	if(unlikely(args->compat)) {
+		val = (unsigned long)(long)(int32_t)val;
+	}
 	res = val_to_ring(args, val, 0, false, 0);
 	CHECK_RES(res);
 
@@ -3525,8 +3529,9 @@ int f_sys_poll_x(struct event_filler_arguments *args) {
 	CHECK_RES(res);
 
 	/* Parameter 3: timeout (type: PT_INT64) */
+	/* This is an `int` in the syscall signature: sign-extend it (e.g. `-1` for no timeout). */
 	syscall_get_arguments_deprecated(args, 2, 1, &val);
-	res = val_to_ring(args, val, 0, false, 0);
+	res = val_to_ring(args, (int64_t)(int32_t)val, 0, false, 0);
 	CHECK_RES(res);
 
 	return add_sentinel(args);
