@@ -21,7 +21,9 @@ limitations under the License.
 #include <libsinsp/test/helpers/scoped_pipe.h>
 #endif
 
+#include <filesystem>
 #include <thread>
+#include <unistd.h>
 #include <gtest/gtest.h>
 #include <libsinsp/sinsp.h>
 #include <libsinsp/logger.h>
@@ -397,7 +399,16 @@ TEST_F(sinsp_logger_test, log_standard_error) {
  * file.
  */
 TEST_F(sinsp_logger_test, log_file) {
-	const std::string filename = "/tmp/ut.out";  // FIXME
+	struct scoped_temp_file {
+		std::filesystem::path path;
+		~scoped_temp_file() {
+			std::error_code ec;
+			std::filesystem::remove(path, ec);
+		}
+	} temp_file{std::filesystem::temp_directory_path() /
+	            ("sinsp_logger_ut_" + std::to_string(getpid()) + ".out")};
+
+	const std::string filename = temp_file.path.string();
 	std::string out;
 	std::string err;
 	std::string file;
