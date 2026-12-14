@@ -31,6 +31,7 @@
 #define IA32_NR_LSEEK 19
 #define IA32_NR_POLL 168
 #define IA32_NR_SOCKETCALL 102
+#define IA32_NR_TIMERFD_CREATE 322 /* the x86-64 `execveat` number */
 
 /* Map the two pages and copy `len` bytes of `real` into the low one and of `decoy` into the high
  * one. Returns `false` if the fixed addresses are not available. */
