@@ -1,6 +1,5 @@
 #include "../../event_class/event_class.h"
 
-#include <sys/utsname.h>
 #include <time.h>
 
 #if defined(__x86_64__)
@@ -684,19 +683,6 @@ TEST(Actions, ia32_socketcall_sendto)
 }
 #endif
 
-/* Before 4.12 the kernel does not rewrite the syscall id at the exit of a 64-bit to 32-bit exec, so
- * the kernel module still dispatches the ia32 ids equal to the x86-64 `execve` (59) and `execveat`
- * (322) ones as those system calls.
- */
-static inline bool kmod_keeps_x86_64_exec_ids(event_test* evt_test)
-{
-	struct utsname uts = {};
-	int major = 0;
-	int minor = 0;
-	return evt_test->is_kmod_engine() && uname(&uts) == 0 &&
-	       sscanf(uts.release, "%d.%d", &major, &minor) == 2 && (major < 4 || (major == 4 && minor < 12));
-}
-
 #if defined(__NR_timerfd_create) && defined(__NR_execveat)
 /* The ia32 `timerfd_create` (322) is the x86-64 `execveat` number: it must be dispatched as a
  * `timerfd_create`.
@@ -704,11 +690,6 @@ static inline bool kmod_keeps_x86_64_exec_ids(event_test* evt_test)
 TEST(Actions, ia32_timerfd_create_x)
 {
 	auto evt_test = get_syscall_event_test(__NR_timerfd_create, EXIT_EVENT);
-
-	if(kmod_keeps_x86_64_exec_ids(evt_test.get()))
-	{
-		GTEST_SKIP() << "the kernel module keeps 322 as execveat before 4.12" << std::endl;
-	}
 
 	evt_test->enable_capture();
 
@@ -727,9 +708,10 @@ TEST(Actions, ia32_timerfd_create_x)
 	assert_syscall_state(SYSCALL_SUCCESS, "wait4", syscall(__NR_wait4, ret_pid, &status, options, NULL), NOT_EQUAL,
 			     -1);
 
-	if(__WIFSIGNALED(status) != 0 || __WEXITSTATUS(status) == 255)
+	/* EXIT_FAILURE: the helper did not start. 255: timerfd_create was not run or failed. */
+	if(__WIFSIGNALED(status) != 0 || __WEXITSTATUS(status) == EXIT_FAILURE || __WEXITSTATUS(status) == 255)
 	{
-		FAIL() << "The ia32 timerfd_create failed..." << std::endl;
+		FAIL() << "The ia32 timerfd_create was not run..." << std::endl;
 	}
 	/* The helper exits with the new fd. */
 	int64_t fd = __WEXITSTATUS(status);
@@ -785,9 +767,10 @@ TEST(Actions, ia32_timerfd_create_is_not_an_execveat_x)
 	assert_syscall_state(SYSCALL_SUCCESS, "wait4", syscall(__NR_wait4, ret_pid, &status, options, NULL), NOT_EQUAL,
 			     -1);
 
-	if(__WIFSIGNALED(status) != 0 || __WEXITSTATUS(status) == 255)
+	/* EXIT_FAILURE: the helper did not start. 255: timerfd_create was not run or failed. */
+	if(__WIFSIGNALED(status) != 0 || __WEXITSTATUS(status) == EXIT_FAILURE || __WEXITSTATUS(status) == 255)
 	{
-		FAIL() << "The ia32 timerfd_create failed..." << std::endl;
+		FAIL() << "The ia32 timerfd_create was not run..." << std::endl;
 	}
 
 	/* Disable the capture: no more events from now. */
@@ -806,11 +789,6 @@ TEST(Actions, ia32_oldolduname_is_not_an_execve_x)
 {
 	auto evt_test = get_syscall_event_test(__NR_execve, EXIT_EVENT);
 
-	if(kmod_keeps_x86_64_exec_ids(evt_test.get()))
-	{
-		GTEST_SKIP() << "the kernel module keeps 59 as execve before 4.12" << std::endl;
-	}
-
 	evt_test->enable_capture();
 
 	/*=============================== TRIGGER SYSCALL  ===========================*/
@@ -828,9 +806,10 @@ TEST(Actions, ia32_oldolduname_is_not_an_execve_x)
 	assert_syscall_state(SYSCALL_SUCCESS, "wait4", syscall(__NR_wait4, ret_pid, &status, options, NULL), NOT_EQUAL,
 			     -1);
 
-	if(__WEXITSTATUS(status) == EXIT_FAILURE || __WIFSIGNALED(status) != 0)
+	/* The helper exits with 0 only if the kernel ran oldolduname (EFAULT). */
+	if(__WIFSIGNALED(status) != 0 || __WEXITSTATUS(status) != 0)
 	{
-		FAIL() << "Fork failed..." << std::endl;
+		FAIL() << "The ia32 oldolduname was not run..." << std::endl;
 	}
 
 	/* Disable the capture: no more events from now. */
