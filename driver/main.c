@@ -2114,6 +2114,35 @@ static __always_inline bool kmod_drop_syscall_exit_events(long ret, ppm_event_co
 	return false;
 }
 
+#if defined(CONFIG_X86_64) && defined(CONFIG_IA32_EMULATION) && \
+        LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
+/*
+ * Before 4.12, the exit of a 64-bit to 32-bit `execve`/`execveat` has TS_COMPAT set but still the
+ * 64-bit syscall id, which is also a valid ia32 number (59 is `oldolduname`, 322
+ * `timerfd_create`). Return true if the exit must keep the 64-bit id, i.e. it can be a real exec:
+ * - `ret == 0`: a successful exec.
+ * - `ret < 0` from 64-bit code: an exec that failed after the personality switch, before
+ *   `start_thread()` loaded the 32-bit code segment. An ia32 syscall issued by 32-bit code never
+ *   matches.
+ * A positive `ret` is never an exec, whatever the code segment: a 64-bit caller can also use the
+ * ia32 ABI (`int $0x80`), e.g. a `timerfd_create` returning a new fd.
+ */
+static __always_inline bool kmod_is_pre_4_12_compat_exec_exit(long id,
+                                                              long ret,
+                                                              struct pt_regs *regs) {
+#ifdef __NR_execveat
+	if(id != __NR_execve && id != __NR_execveat) {
+		return false;
+	}
+#else
+	if(id != __NR_execve) {
+		return false;
+	}
+#endif
+	return ret == 0 || (ret < 0 && user_64bit_mode(regs));
+}
+#endif
+
 TRACEPOINT_PROBE(syscall_exit_probe, struct pt_regs *regs, long ret) {
 	struct event_data_t event_data = {};
 	const struct syscall_evt_pair *event_pair = NULL;
@@ -2148,22 +2177,12 @@ TRACEPOINT_PROBE(syscall_exit_probe, struct pt_regs *regs, long ret) {
 			 * exit of the `execve`/`execveat`. Since 4.12 the kernel also rewrites the syscall id
 			 * to the ia32 `execve` one (`__set_personality_ia32()`), so the ia32 table is the
 			 * right one for every id. Before 4.12 the id stays the 64-bit one, which is also a
-			 * valid ia32 number (59 is `oldolduname`, 322 `timerfd_create`), so keep it only for
-			 * a real exec: one that succeeded (it returns 0), or one that failed after the
-			 * personality switch. In the latter, the new image never got its 32-bit code segment
-			 * (`start_thread()` was not reached), so the registers are still in 64-bit mode, while
-			 * a genuine ia32 syscall always comes from 32-bit code.
+			 * valid ia32 number (59 is `oldolduname`, 322 `timerfd_create`): see
+			 * `kmod_is_pre_4_12_compat_exec_exit()` for when it is kept.
 			 */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
-#ifdef __NR_execveat
-			if((ret != 0 && !user_64bit_mode(regs)) ||
-			   (event_data.event_info.syscall_data.id != __NR_execve &&
-			    event_data.event_info.syscall_data.id != __NR_execveat))
-#else
-			if((ret != 0 && !user_64bit_mode(regs)) ||
-			   event_data.event_info.syscall_data.id != __NR_execve)
+			if(!kmod_is_pre_4_12_compat_exec_exit(event_data.event_info.syscall_data.id, ret, regs))
 #endif
-#endif /* LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0) */
 			{
 				event_data.event_info.syscall_data.id =
 				        g_ia32_64_map[event_data.event_info.syscall_data.id];

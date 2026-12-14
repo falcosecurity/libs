@@ -1,4 +1,5 @@
 #include "../../event_class/event_class.h"
+#include "../../helpers/ia32_upper_bits.h"
 
 #include <time.h>
 
@@ -778,6 +779,96 @@ TEST(Actions, ia32_timerfd_create_is_not_an_execveat_x)
 
 	/* The helper is started with `execve`, so no `execveat` exit event at all. */
 	evt_test->assert_event_absence(ret_pid);
+}
+#endif
+
+#if defined(IA32_UPPER_BITS_TESTS) && defined(__NR_timerfd_create) && defined(__NR_execveat)
+/* A 64-bit process can also use the ia32 ABI: `int $0x80` from 64-bit code runs the ia32
+ * `timerfd_create` (322, the x86-64 `execveat` number) with the 64-bit code segment. A positive
+ * result is never an exec, so it must be dispatched as a `timerfd_create` whatever the code
+ * segment, also on pre-4.12 kernels with the kernel module.
+ */
+TEST(Actions, ia32_int80_timerfd_create_from_64bit_code_x)
+{
+	if(!ia32_int80_available())
+	{
+		GTEST_SKIP() << "ia32 emulation is not available";
+	}
+
+	auto evt_test = get_syscall_event_test(__NR_timerfd_create, EXIT_EVENT);
+
+	evt_test->enable_capture();
+
+	/*=============================== TRIGGER SYSCALL  ===========================*/
+
+	long fd = ia32_int80(IA32_NR_TIMERFD_CREATE, CLOCK_MONOTONIC, 0, 0);
+
+	/*=============================== TRIGGER SYSCALL ===========================*/
+
+	evt_test->disable_capture();
+
+	if(fd == -ENOSYS)
+	{
+		GTEST_SKIP() << "ia32 emulation is not available";
+	}
+	ASSERT_GT(fd, 0) << "ia32 timerfd_create failed with errno " << -fd;
+	close(fd);
+
+	evt_test->assert_event_presence();
+
+	if(HasFatalFailure())
+	{
+		return;
+	}
+
+	evt_test->parse_event();
+	evt_test->assert_header();
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	/* Parameter 1: res (type: PT_FD) */
+	evt_test->assert_numeric_param(1, (int64_t)fd);
+
+	/* Parameter 2: clockid (type: PT_UINT8) */
+	evt_test->assert_numeric_param(2, (uint8_t)CLOCK_MONOTONIC);
+
+	/* Parameter 3: flags (type: PT_FLAGS8) */
+	evt_test->assert_numeric_param(3, (uint8_t)0);
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	evt_test->assert_num_params_pushed(3);
+}
+
+/* The same `int $0x80` `timerfd_create` from 64-bit code must not be reported as an `execveat`. */
+TEST(Actions, ia32_int80_timerfd_create_from_64bit_code_is_not_an_execveat_x)
+{
+	if(!ia32_int80_available())
+	{
+		GTEST_SKIP() << "ia32 emulation is not available";
+	}
+
+	auto evt_test = get_syscall_event_test(__NR_execveat, EXIT_EVENT);
+
+	evt_test->enable_capture();
+
+	/*=============================== TRIGGER SYSCALL  ===========================*/
+
+	long fd = ia32_int80(IA32_NR_TIMERFD_CREATE, CLOCK_MONOTONIC, 0, 0);
+
+	/*=============================== TRIGGER SYSCALL ===========================*/
+
+	evt_test->disable_capture();
+
+	if(fd == -ENOSYS)
+	{
+		GTEST_SKIP() << "ia32 emulation is not available";
+	}
+	/* Check that the syscall really ran, otherwise the absence below proves nothing. */
+	ASSERT_GT(fd, 0) << "ia32 timerfd_create failed with errno " << -fd;
+	close(fd);
+
+	evt_test->assert_event_absence();
 }
 #endif
 
