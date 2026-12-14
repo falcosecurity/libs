@@ -96,8 +96,13 @@ int main(int argc, char** argv) {
 #endif
 
 #ifdef __NR_oldolduname
-		/* ia32 59: the x86-64 `execve` number. Fails with EFAULT. */
-		TRY_SYSCALL(__NR_oldolduname, NULL)
+		/* ia32 59: the x86-64 `execve` number. With a NULL buffer it fails with EFAULT: exit with 0
+		 * only in that case, so that the test knows the kernel ran it (255 otherwise). */
+		if(strcmp(argv[1], "__NR_oldolduname") == 0) {
+			long res = syscall(__NR_oldolduname, NULL);
+			printf("--> Test_ia32 called '__NR_oldolduname'\n");
+			return (res == -1 && errno == EFAULT) ? 0 : 255;
+		}
 #endif
 
 #ifdef __NR_timerfd_create
