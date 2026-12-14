@@ -2148,16 +2148,20 @@ TRACEPOINT_PROBE(syscall_exit_probe, struct pt_regs *regs, long ret) {
 			 * exit of the `execve`/`execveat`. Since 4.12 the kernel also rewrites the syscall id
 			 * to the ia32 `execve` one (`__set_personality_ia32()`), so the ia32 table is the
 			 * right one for every id. Before 4.12 the id stays the 64-bit one, which is also a
-			 * valid ia32 number (59 is `oldolduname`, 322 `timerfd_create`). Only a successful
-			 * exec gets here with that id, and it returns 0: keep the 64-bit id only in that case,
-			 * so that e.g. a `timerfd_create` returning a new fd is still dispatched as itself.
+			 * valid ia32 number (59 is `oldolduname`, 322 `timerfd_create`), so keep it only for
+			 * a real exec: one that succeeded (it returns 0), or one that failed after the
+			 * personality switch. In the latter, the new image never got its 32-bit code segment
+			 * (`start_thread()` was not reached), so the registers are still in 64-bit mode, while
+			 * a genuine ia32 syscall always comes from 32-bit code.
 			 */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
 #ifdef __NR_execveat
-			if(ret != 0 || (event_data.event_info.syscall_data.id != __NR_execve &&
-			                event_data.event_info.syscall_data.id != __NR_execveat))
+			if((ret != 0 && !user_64bit_mode(regs)) ||
+			   (event_data.event_info.syscall_data.id != __NR_execve &&
+			    event_data.event_info.syscall_data.id != __NR_execveat))
 #else
-			if(ret != 0 || event_data.event_info.syscall_data.id != __NR_execve)
+			if((ret != 0 && !user_64bit_mode(regs)) ||
+			   event_data.event_info.syscall_data.id != __NR_execve)
 #endif
 #endif /* LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0) */
 			{
