@@ -16,9 +16,38 @@ limitations under the License.
 
 */
 
+#include <cstdlib>
+#include <ctime>
 #include <gtest/gtest.h>
 #include <libsinsp/utils.h>
 #include <libsinsp/sinsp_exception.h>
+
+#ifndef _WIN32
+TEST(sinsp_utils_test, ts_to_string_uses_event_timezone_offset) {
+	const char* tz = std::getenv("TZ");
+	const std::string previous = tz ? tz : "";
+	const bool had_tz = tz != nullptr;
+	ASSERT_EQ(setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1), 0);
+	tzset();
+
+	// In 2024 the US Eastern clock jumped from 01:59:59 to 03:00:00 on March 10.
+	std::string before, after, midnight;
+	sinsp_utils::ts_to_string(1710053999000000000ULL, &before, false, false);
+	sinsp_utils::ts_to_string(1710054000000000000ULL, &after, false, false);
+	sinsp_utils::ts_to_string(1721017800123456789ULL, &midnight, true, true);
+
+	if(had_tz) {
+		setenv("TZ", previous.c_str(), 1);
+	} else {
+		unsetenv("TZ");
+	}
+	tzset();
+
+	EXPECT_EQ(before, "01:59:59");
+	EXPECT_EQ(after, "03:00:00");
+	EXPECT_EQ(midnight, "2024-07-15 00:30:00.123456789");
+}
+#endif
 
 TEST(sinsp_utils_test, concatenate_paths) {
 	// Some tests were motivated by this resource:
