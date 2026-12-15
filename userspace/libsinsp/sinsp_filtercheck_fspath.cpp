@@ -347,12 +347,26 @@ uint8_t* sinsp_filter_check_fspath::extract_single(sinsp_evt* evt, uint32_t* len
 			case PPME_SYSCALL_NEWFSTATAT_X:
 			case PPME_SYSCALL_FCHOWNAT_X:
 			case PPME_SYSCALL_FCHMODAT_X:
-			case PPME_SYSCALL_FCHMODAT2_X:
 			case PPME_SYSCALL_MKDIRAT_X:
 			case PPME_SYSCALL_UNLINKAT_2_X:
 			case PPME_SYSCALL_MKNODAT_X:
 				sdir = format_dirfd(evt);
 				break;
+			case PPME_SYSCALL_FCHMODAT2_X: {
+				// With `AT_EMPTY_PATH` and an empty filename, fchmodat2 operates on the file
+				// `dirfd` refers to, or on the cwd for `AT_FDCWD`: report the path of that file.
+				// Unlike format_dirfd(), parse_dirfd() resolves any fd. `sdir` stays empty, so
+				// the concatenation below only normalizes the path.
+				const auto dirfd_param = evt->get_param(1);
+				const auto flags_param = evt->get_param(4);
+				if(m_tstr.empty() && !dirfd_param->empty() && !flags_param->empty() &&
+				   (flags_param->as<uint32_t>() & PPM_AT_EMPTY_PATH)) {
+					m_tstr = sinsp_parser::parse_dirfd(*evt, m_tstr, dirfd_param->as<int64_t>());
+				} else {
+					sdir = format_dirfd(evt);
+				}
+				break;
+			}
 			case PPME_SYSCALL_SYMLINKAT_X:  // linkdirfd
 			{
 				if(m_field_id == TYPE_SOURCE) {

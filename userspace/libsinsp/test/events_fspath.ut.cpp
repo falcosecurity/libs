@@ -535,6 +535,23 @@ TEST_F(fspath, fchmodat2_relative) {
 	               fchmodat2_flags);
 }
 
+TEST_F(fspath, fchmodat2_empty_path) {
+	// With AT_EMPTY_PATH and an empty filename, fchmodat2 operates on dirfd itself.
+	uint32_t fchmodat2_flags = PPM_AT_EMPTY_PATH;
+
+	// fs.path.nameraw is an empty string, which the filter checks can't express:
+	// events_file.ut.cpp checks it instead.
+	test_exit_path(dirfd_path,
+	               nullptr,
+	               PPME_SYSCALL_FCHMODAT2_X,
+	               5,
+	               res,
+	               evt_dirfd,
+	               "",
+	               mode,
+	               fchmodat2_flags);
+}
+
 TEST_F(fspath, chmod) {
 	test_exit_path(resolved_filename, filename, PPME_SYSCALL_CHMOD_X, 3, res, filename, mode);
 	test_failed_exit(PPME_SYSCALL_CHMOD_X, 3, failed_res, filename, mode);

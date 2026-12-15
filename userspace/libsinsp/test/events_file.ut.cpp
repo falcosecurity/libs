@@ -818,6 +818,112 @@ TEST_F(sinsp_with_test_input, fchmodat2) {
 	ASSERT_EQ(get_field_as_string(evt, "fs.path.name"), file_name);
 }
 
+// With AT_EMPTY_PATH and an empty filename, fchmodat2() operates on the file dirfd refers to, or
+// on the cwd for AT_FDCWD: evt.abspath and fs.path.name must report the path of that file.
+TEST_F(sinsp_with_test_input, fchmodat2_empty_path) {
+	add_default_init_thread();
+	open_inspector();
+
+	constexpr int64_t file_fd = 5;
+	constexpr int64_t dir_fd = 6;
+	constexpr int64_t unknown_fd = 99;
+	const std::string file_name = "/tmp/file.txt";
+	const std::string dir_name = "/tmp/dir";
+	constexpr uint32_t mode = PPM_S_IRUSR | PPM_S_IWUSR;
+
+	// A regular file, e.g. opened with O_PATH.
+	add_event_advance_ts(increasing_ts(),
+	                     1,
+	                     PPME_SYSCALL_OPEN_X,
+	                     6,
+	                     file_fd,
+	                     file_name.c_str(),
+	                     (uint32_t)PPM_O_RDONLY,
+	                     (uint32_t)0,
+	                     (uint32_t)0,
+	                     (uint64_t)0);
+
+	auto evt = add_event_advance_ts(increasing_ts(),
+	                                1,
+	                                PPME_SYSCALL_FCHMODAT2_X,
+	                                5,
+	                                (int64_t)0,
+	                                file_fd,
+	                                "",
+	                                mode,
+	                                (uint32_t)PPM_AT_EMPTY_PATH);
+	ASSERT_EQ(get_field_as_string(evt, "evt.abspath"), file_name);
+	ASSERT_EQ(get_field_as_string(evt, "fs.path.name"), file_name);
+	ASSERT_EQ(get_field_as_string(evt, "fd.name"), file_name);
+	// The raw field still reports the argument as it was passed.
+	ASSERT_TRUE(field_has_value(evt, "fs.path.nameraw"));
+	ASSERT_EQ(get_field_as_string(evt, "fs.path.nameraw"), "");
+
+	// With AT_FDCWD, the call operates on the cwd.
+	evt = add_event_advance_ts(increasing_ts(),
+	                           1,
+	                           PPME_SYSCALL_FCHMODAT2_X,
+	                           5,
+	                           (int64_t)0,
+	                           (int64_t)PPM_AT_FDCWD,
+	                           "",
+	                           mode,
+	                           (uint32_t)PPM_AT_EMPTY_PATH);
+	ASSERT_EQ(get_field_as_string(evt, "evt.abspath"), "/root");
+	ASSERT_EQ(get_field_as_string(evt, "fs.path.name"), "/root");
+
+	// A dirfd that is not in the fd table can't be resolved.
+	evt = add_event_advance_ts(increasing_ts(),
+	                           1,
+	                           PPME_SYSCALL_FCHMODAT2_X,
+	                           5,
+	                           (int64_t)0,
+	                           unknown_fd,
+	                           "",
+	                           mode,
+	                           (uint32_t)PPM_AT_EMPTY_PATH);
+	ASSERT_EQ(get_field_as_string(evt, "evt.abspath"), "<UNKNOWN>");
+	ASSERT_EQ(get_field_as_string(evt, "fs.path.name"), "<UNKNOWN>");
+
+	// Without AT_EMPTY_PATH, an empty filename fails with ENOENT and doesn't refer to dirfd.
+	evt = add_event_advance_ts(increasing_ts(),
+	                           1,
+	                           PPME_SYSCALL_FCHMODAT2_X,
+	                           5,
+	                           (int64_t)-2,
+	                           file_fd,
+	                           "",
+	                           mode,
+	                           (uint32_t)0);
+	ASSERT_NE(get_field_as_string(evt, "evt.abspath"), file_name);
+	ASSERT_FALSE(field_has_value(evt, "fs.path.name"));
+
+	// AT_EMPTY_PATH has no effect on a non-empty filename, which resolves against dirfd as usual.
+	add_event_advance_ts(increasing_ts(),
+	                     1,
+	                     PPME_SYSCALL_OPENAT2_X,
+	                     8,
+	                     dir_fd,
+	                     (int64_t)PPM_AT_FDCWD,
+	                     dir_name.c_str(),
+	                     (uint32_t)(PPM_O_RDONLY | PPM_O_DIRECTORY),
+	                     (uint32_t)0,
+	                     (uint32_t)0,
+	                     (uint32_t)0,
+	                     (uint64_t)0);
+	evt = add_event_advance_ts(increasing_ts(),
+	                           1,
+	                           PPME_SYSCALL_FCHMODAT2_X,
+	                           5,
+	                           (int64_t)0,
+	                           dir_fd,
+	                           "file.txt",
+	                           mode,
+	                           (uint32_t)PPM_AT_EMPTY_PATH);
+	ASSERT_EQ(get_field_as_string(evt, "evt.abspath"), dir_name + "/file.txt");
+	ASSERT_EQ(get_field_as_string(evt, "fs.path.name"), dir_name + "/file.txt");
+}
+
 TEST_F(sinsp_with_test_input, fchown) {
 	add_default_init_thread();
 	open_inspector();
