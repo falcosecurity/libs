@@ -22,7 +22,7 @@ jobs:
           path: libs
 
       - name: Bump syscalls
-        uses: falcosecurity/syscalls-bumper@5fce6bed39f1b5b64bf8ea77a7a745f5c0573f09 # main
+        uses: falcosecurity/syscalls-bumper@5139afb3535acdf154919484133ba1229450ecee # main
         with:
           repo-root: ${{ github.workspace }}/libs
 
