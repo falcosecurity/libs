@@ -22,7 +22,8 @@ limitations under the License.
 #include <libsinsp/utils.h>
 #include <libsinsp/sinsp_exception.h>
 
-#ifndef _WIN32
+// Emscripten uses the host time zone and ignores changes to TZ made by setenv().
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
 TEST(sinsp_utils_test, ts_to_string_uses_event_timezone_offset) {
 	const char* tz = std::getenv("TZ");
 	const std::string previous = tz ? tz : "";
@@ -364,7 +365,7 @@ TEST(sinsp_utils_test, utf8_sanitize) {
 }
 
 TEST(sinsp_utils_test, sinsp_split) {
-	const char *in = "hello\0world\0";
+	const char* in = "hello\0world\0";
 	size_t len = 11;
 	std::vector<std::string> split = sinsp_split({in, len}, '\0');
 
