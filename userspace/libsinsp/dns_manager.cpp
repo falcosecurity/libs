@@ -83,6 +83,8 @@ inline sinsp_dns_manager::dns_info sinsp_dns_manager::resolve(const std::string 
 
 	int s = getaddrinfo(name.c_str(), NULL, &hints, &result);
 	if(!s && result) {
+		const std::unique_ptr<addrinfo, decltype(&freeaddrinfo)> result_owner(result,
+		                                                                      &freeaddrinfo);
 		for(rp = result; rp != NULL; rp = rp->ai_next) {
 			if(rp->ai_family == AF_INET) {
 				dinfo.m_v4_addrs.insert(((sockaddr_in *)rp->ai_addr)->sin_addr.s_addr);
@@ -93,7 +95,6 @@ inline sinsp_dns_manager::dns_info sinsp_dns_manager::resolve(const std::string 
 				dinfo.m_v6_addrs.insert(v6);
 			}
 		}
-		freeaddrinfo(result);
 	}
 	return dinfo;
 }
