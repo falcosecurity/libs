@@ -18,16 +18,40 @@ limitations under the License.
 
 #include <cstdlib>
 #include <ctime>
+#include <optional>
 #include <gtest/gtest.h>
 #include <libsinsp/utils.h>
 #include <libsinsp/sinsp_exception.h>
 
 // Emscripten uses the host time zone and ignores changes to TZ made by setenv().
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+namespace {
+class tz_guard {
+public:
+	tz_guard() {
+		const char* tz = std::getenv("TZ");
+		if(tz != nullptr) {
+			m_previous = tz;
+		}
+	}
+
+	~tz_guard() {
+		if(m_previous) {
+			setenv("TZ", m_previous->c_str(), 1);
+		} else {
+			unsetenv("TZ");
+		}
+		tzset();
+	}
+
+private:
+	std::optional<std::string> m_previous;
+};
+
+}  // namespace
+
 TEST(sinsp_utils_test, ts_to_string_uses_event_timezone_offset) {
-	const char* tz = std::getenv("TZ");
-	const std::string previous = tz ? tz : "";
-	const bool had_tz = tz != nullptr;
+	tz_guard guard;
 	ASSERT_EQ(setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1), 0);
 	tzset();
 
@@ -36,13 +60,6 @@ TEST(sinsp_utils_test, ts_to_string_uses_event_timezone_offset) {
 	sinsp_utils::ts_to_string(1710053999000000000ULL, &before, false, false);
 	sinsp_utils::ts_to_string(1710054000000000000ULL, &after, false, false);
 	sinsp_utils::ts_to_string(1721017800123456789ULL, &midnight, true, true);
-
-	if(had_tz) {
-		setenv("TZ", previous.c_str(), 1);
-	} else {
-		unsetenv("TZ");
-	}
-	tzset();
 
 	EXPECT_EQ(before, "01:59:59");
 	EXPECT_EQ(after, "03:00:00");
