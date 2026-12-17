@@ -112,7 +112,6 @@ int32_t scap_linux_create_iflist(struct scap_platform *platform) {
 	//
 	// Second pass: populate the arrays
 	//
-	addrlist->totlen = 0;
 	ifcnt4 = 0;
 	ifcnt6 = 0;
 
@@ -148,8 +147,6 @@ int32_t scap_linux_create_iflist(struct scap_platform *platform) {
 
 			addrlist->v4list[ifcnt4].linkspeed = 0;
 
-			addrlist->totlen += (sizeof(scap_ifinfo_ipv4) + addrlist->v4list[ifcnt4].ifnamelen -
-			                     SCAP_MAX_PATH_SIZE);
 			ifcnt4++;
 		} else if(tempIfAddr->ifa_addr->sa_family == AF_INET6) {
 			addrlist->v6list[ifcnt6].type = SCAP_II_IPV6;
@@ -181,8 +178,6 @@ int32_t scap_linux_create_iflist(struct scap_platform *platform) {
 
 			addrlist->v6list[ifcnt6].linkspeed = 0;
 
-			addrlist->totlen += (sizeof(scap_ifinfo_ipv6) + addrlist->v6list[ifcnt6].ifnamelen -
-			                     SCAP_MAX_PATH_SIZE);
 			ifcnt6++;
 		} else {
 			continue;
