@@ -746,11 +746,12 @@ static int32_t scap_write_iflist(scap_dumper_t *d, scap_addrlist *addrlist) {
 	//
 	for(j = 0; j < addrlist->n_v4_addrs; j++) {
 		scap_ifinfo_ipv4 *entry = &(addrlist->v4list[j]);
+		uint16_t type = SCAP_II_IPV4;
 
 		entrylen = sizeof(scap_ifinfo_ipv4) + entry->ifnamelen - SCAP_MAX_PATH_SIZE;
 
 		if(scap_dump_write(d, &entrylen, sizeof(uint32_t)) != sizeof(uint32_t) ||
-		   scap_dump_write(d, &(entry->type), sizeof(uint16_t)) != sizeof(uint16_t) ||
+		   scap_dump_write(d, &type, sizeof(type)) != sizeof(uint16_t) ||
 		   scap_dump_write(d, &(entry->ifnamelen), sizeof(uint16_t)) != sizeof(uint16_t) ||
 		   scap_dump_write(d, &(entry->addr), sizeof(uint32_t)) != sizeof(uint32_t) ||
 		   scap_dump_write(d, &(entry->netmask), sizeof(uint32_t)) != sizeof(uint32_t) ||
@@ -768,11 +769,12 @@ static int32_t scap_write_iflist(scap_dumper_t *d, scap_addrlist *addrlist) {
 	//
 	for(j = 0; j < addrlist->n_v6_addrs; j++) {
 		scap_ifinfo_ipv6 *entry = &(addrlist->v6list[j]);
+		uint16_t type = SCAP_II_IPV6;
 
 		entrylen = sizeof(scap_ifinfo_ipv6) + entry->ifnamelen - SCAP_MAX_PATH_SIZE;
 
 		if(scap_dump_write(d, &entrylen, sizeof(uint32_t)) != sizeof(uint32_t) ||
-		   scap_dump_write(d, &(entry->type), sizeof(uint16_t)) != sizeof(uint16_t) ||
+		   scap_dump_write(d, &type, sizeof(type)) != sizeof(uint16_t) ||
 		   scap_dump_write(d, &(entry->ifnamelen), sizeof(uint16_t)) != sizeof(uint16_t) ||
 		   scap_dump_write(d, &(entry->addr), SCAP_IPV6_ADDR_LEN) != SCAP_IPV6_ADDR_LEN ||
 		   scap_dump_write(d, &(entry->netmask), SCAP_IPV6_ADDR_LEN) != SCAP_IPV6_ADDR_LEN ||
