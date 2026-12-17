@@ -365,7 +365,7 @@ typedef struct scap_ifinfo_ipv6 {
 typedef struct scap_addrlist {
 	uint32_t n_v4_addrs;       ///< Number of IPv4 addresses
 	uint32_t n_v6_addrs;       ///< Number of IPv6 addresses
-	uint32_t totlen;           ///< For internal use
+	uint32_t reserved;         ///< Always 0. Used to be totlen, kept to preserve the ABI
 	scap_ifinfo_ipv4* v4list;  ///< List of IPv4 Addresses
 	scap_ifinfo_ipv6* v6list;  ///< List of IPv6 Addresses
 } scap_addrlist;

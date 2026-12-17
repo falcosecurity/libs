@@ -731,11 +731,17 @@ static int32_t scap_write_iflist(scap_dumper_t *d, scap_addrlist *addrlist) {
 	//
 	// Create the block
 	//
+	for(j = 0; j < addrlist->n_v4_addrs; j++) {
+		totlen += sizeof(uint32_t) + sizeof(scap_ifinfo_ipv4) - SCAP_MAX_PATH_SIZE +
+		          addrlist->v4list[j].ifnamelen;
+	}
+	for(j = 0; j < addrlist->n_v6_addrs; j++) {
+		totlen += sizeof(uint32_t) + sizeof(scap_ifinfo_ipv6) - SCAP_MAX_PATH_SIZE +
+		          addrlist->v6list[j].ifnamelen;
+	}
 	bh.block_type = IL_BLOCK_TYPE_V2;
-	bh.block_total_length = scap_normalize_block_len(sizeof(block_header) +
-	                                                 (addrlist->n_v4_addrs + addrlist->n_v6_addrs) *
-	                                                         sizeof(uint32_t) +
-	                                                 addrlist->totlen + 4);
+	bh.block_total_length =
+	        scap_normalize_block_len(sizeof(block_header) + totlen + sizeof(uint32_t));
 
 	if(scap_dump_write(d, &bh, sizeof(bh)) != sizeof(bh)) {
 		return scap_errprintf(d->m_lasterr, 0, "error writing to file (IF1)");
@@ -760,8 +766,6 @@ static int32_t scap_write_iflist(scap_dumper_t *d, scap_addrlist *addrlist) {
 		   scap_dump_write(d, &(entry->ifname), entry->ifnamelen) != entry->ifnamelen) {
 			return scap_errprintf(d->m_lasterr, 0, "error writing to file (IF2)");
 		}
-
-		totlen += sizeof(uint32_t) + entrylen;
 	}
 
 	//
@@ -783,8 +787,6 @@ static int32_t scap_write_iflist(scap_dumper_t *d, scap_addrlist *addrlist) {
 		   scap_dump_write(d, &(entry->ifname), entry->ifnamelen) != entry->ifnamelen) {
 			return scap_errprintf(d->m_lasterr, 0, "error writing to file (IF2)");
 		}
-
-		totlen += sizeof(uint32_t) + entrylen;
 	}
 
 	//
