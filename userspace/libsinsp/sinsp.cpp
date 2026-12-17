@@ -225,6 +225,7 @@ sinsp::sinsp(bool with_metrics):
 	m_machine_info = nullptr;
 	m_agent_info = nullptr;
 	m_snaplen = DEFAULT_SNAPLEN;
+	m_dropfailed = false;
 	m_buffer_format = sinsp_evt::PF_NORMAL;
 	m_input_fd = 0;
 	m_isdebug_enabled = false;
@@ -407,6 +408,13 @@ void sinsp::init() {
 	//
 	if(m_snaplen != DEFAULT_SNAPLEN) {
 		set_snaplen(m_snaplen);
+	}
+
+	//
+	// If drop failed was requested, we enable it now
+	//
+	if(m_dropfailed) {
+		set_dropfailed(m_dropfailed);
 	}
 
 	//
@@ -1645,6 +1653,16 @@ void sinsp::set_snaplen(uint32_t snaplen) {
 }
 
 void sinsp::set_dropfailed(bool dropfailed) {
+	//
+	// Always store the value so that it is applied again if the
+	// inspector is (re)opened. If set_dropfailed is called before
+	// opening of the inspector, the value is set after its initialization.
+	//
+	m_dropfailed = dropfailed;
+	if(m_h == nullptr) {
+		return;
+	}
+
 	if(is_live() && scap_set_dropfailed(m_h, dropfailed) != SCAP_SUCCESS) {
 		throw sinsp_exception(scap_getlasterr(m_h));
 	}
