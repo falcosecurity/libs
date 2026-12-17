@@ -32,6 +32,7 @@ limitations under the License.
 #include <sys/time.h>
 #include <unistd.h>
 #include <libscap/strerror.h>
+#include <libscap/strl.h>
 
 static int32_t scap_linux_close_platform(struct scap_platform* platform) {
 	struct scap_linux_platform* linux_platform = (struct scap_linux_platform*)platform;
@@ -91,9 +92,10 @@ int32_t scap_linux_init_platform(struct scap_platform* platform,
 	}
 
 	linux_platform->m_lasterr[0] = '\0';
-	char proc_scan_err[SCAP_LASTERR_SIZE];
 	rc = scap_linux_refresh_proc_table(platform, &platform->m_proclist);
 	if(rc != SCAP_SUCCESS) {
+		char proc_scan_err[SCAP_LASTERR_SIZE];
+		strlcpy(proc_scan_err, linux_platform->m_lasterr, sizeof(proc_scan_err));
 		scap_errprintf(
 		        linux_platform->m_lasterr,
 		        0,
