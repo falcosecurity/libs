@@ -16,9 +16,56 @@ limitations under the License.
 
 */
 
+#include <cstdlib>
+#include <ctime>
+#include <optional>
 #include <gtest/gtest.h>
 #include <libsinsp/utils.h>
 #include <libsinsp/sinsp_exception.h>
+
+// Emscripten uses the host time zone and ignores changes to TZ made by setenv().
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+namespace {
+class tz_guard {
+public:
+	tz_guard() {
+		const char* tz = std::getenv("TZ");
+		if(tz != nullptr) {
+			m_previous = tz;
+		}
+	}
+
+	~tz_guard() {
+		if(m_previous) {
+			setenv("TZ", m_previous->c_str(), 1);
+		} else {
+			unsetenv("TZ");
+		}
+		tzset();
+	}
+
+private:
+	std::optional<std::string> m_previous;
+};
+
+}  // namespace
+
+TEST(sinsp_utils_test, ts_to_string_uses_event_timezone_offset) {
+	tz_guard guard;
+	ASSERT_EQ(setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1), 0);
+	tzset();
+
+	// In 2024 the US Eastern clock jumped from 01:59:59 to 03:00:00 on March 10.
+	std::string before, after, midnight;
+	sinsp_utils::ts_to_string(1710053999000000000ULL, &before, false, false);
+	sinsp_utils::ts_to_string(1710054000000000000ULL, &after, false, false);
+	sinsp_utils::ts_to_string(1721017800123456789ULL, &midnight, true, true);
+
+	EXPECT_EQ(before, "01:59:59");
+	EXPECT_EQ(after, "03:00:00");
+	EXPECT_EQ(midnight, "2024-07-15 00:30:00.123456789");
+}
+#endif
 
 TEST(sinsp_utils_test, concatenate_paths) {
 	// Some tests were motivated by this resource:
@@ -335,7 +382,7 @@ TEST(sinsp_utils_test, utf8_sanitize) {
 }
 
 TEST(sinsp_utils_test, sinsp_split) {
-	const char *in = "hello\0world\0";
+	const char* in = "hello\0world\0";
 	size_t len = 11;
 	std::vector<std::string> split = sinsp_split({in, len}, '\0');
 
