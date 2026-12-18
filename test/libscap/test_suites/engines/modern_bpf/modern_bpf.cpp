@@ -14,6 +14,7 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <fcntl.h>
 
 static falcosecurity_log_severity severity_level = FALCOSECURITY_LOG_SEV_WARNING;
 
@@ -123,6 +124,27 @@ TEST(modern_bpf, empty_buffer_dim) {
 	ASSERT_TRUE(!h || ret != SCAP_SUCCESS)
 	        << "the buffer dimension is 0, we should fail: " << error_buffer << std::endl;
 	/* In case of failure the `scap_close(h)` is already called in the vtable `init` method */
+}
+
+/* An open that fails before libpman configures its state must not close a file descriptor that
+ * libpman did not open. The "threadsafe" death test style runs the test in a new process, so the
+ * open is the first one there, whatever ran before it in this one.
+ */
+TEST(modern_bpf, failed_open_closes_no_fd_of_the_process) {
+	::testing::FLAGS_gtest_death_test_style = "threadsafe";
+	EXPECT_EXIT(
+	        {
+		        // fd 0 is open, so that a close of it shows.
+		        if(fcntl(STDIN_FILENO, F_GETFD) == -1 && open("/dev/null", O_RDONLY) != 0) {
+			        _exit(2);
+		        }
+		        char error_buffer[FILENAME_MAX]{};
+		        int ret = 0;
+		        scap_t* h = open_modern_bpf_engine(error_buffer, &ret, 0, 1, true);
+		        _exit(h == nullptr && fcntl(STDIN_FILENO, F_GETFD) != -1 ? 0 : 1);
+	        },
+	        ::testing::ExitedWithCode(0),
+	        "");
 }
 
 TEST(modern_bpf, wrong_buffer_dim) {

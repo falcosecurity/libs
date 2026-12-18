@@ -23,7 +23,7 @@ limitations under the License.
 #include <unistd.h>
 #include "state.h"
 
-struct internal_state g_state = {};
+struct internal_state g_state = {.inner_ringbuf_map_fd = -1};
 
 static void log_msg_v(const enum falcosecurity_log_severity level, const char* fmt, va_list args) {
 	if(!fmt) {
