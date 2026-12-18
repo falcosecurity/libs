@@ -137,6 +137,11 @@ TEST(GenericTracepoints, sched_proc_exec_execve) {
 	const char *pathname = "/usr/bin/true";
 	const char *comm = "true";
 
+	/* Since Linux 6.13, stat() marks the ctime as queried by setting a flag in the inode, which
+	 * must not end up in the reported ctime. */
+	struct stat exe_stat = {};
+	ASSERT_EQ(stat(pathname, &exe_stat), 0);
+
 	std::string too_long_arg(4096, 'x');
 	const char *newargv[] =
 	        {pathname, "", "first_argv", "", too_long_arg.c_str(), "second_argv", NULL};
@@ -263,6 +268,11 @@ TEST(GenericTracepoints, sched_proc_exec_execve) {
 	evt_test->assert_numeric_param(24, (uint64_t)1, GREATER_EQUAL);
 
 	assert_ctime_mtime_params(evt_test);
+
+	/* Parameter 25: exe_file ctime, the same value stat() returned */
+	evt_test->assert_numeric_param(
+	        25,
+	        (uint64_t)exe_stat.st_ctim.tv_sec * 1000000000 + (uint64_t)exe_stat.st_ctim.tv_nsec);
 
 	/* Parameter 27: euid (type: PT_UID) */
 	evt_test->assert_numeric_param(27, (uint32_t)geteuid(), EQUAL);

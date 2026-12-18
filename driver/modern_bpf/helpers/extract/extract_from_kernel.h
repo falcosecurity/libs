@@ -422,7 +422,8 @@ static __always_inline void extract__ctime_from_inode(struct inode *f_inode,
 	uint32_t nsec = 0;
 	BPF_CORE_READ_INTO(&time->tv_sec, f_inode_v6_11, i_ctime_sec);
 	BPF_CORE_READ_INTO(&nsec, f_inode_v6_11, i_ctime_nsec);
-	time->tv_nsec = nsec;
+	/* Clear `I_CTIME_QUERIED` (Linux 6.13+), as `inode_get_ctime_nsec()` does. */
+	time->tv_nsec = nsec & ~(1U << 31);
 }
 
 /**
