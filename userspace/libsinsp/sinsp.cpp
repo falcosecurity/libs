@@ -447,6 +447,7 @@ void sinsp::try_open_common(scap_open_args* oargs,
 	try {
 		open_common(oargs, vtable, platform, mode);
 	} catch(...) {
+		m_startup_metadata_cache.reset();
 		// note: platform is allocated into the caller, while the scap handle is allocated inside
 		// `open_common()`.
 		scap_platform_close(platform);
@@ -505,7 +506,13 @@ void sinsp::open_common(scap_open_args* oargs,
 	}
 
 	m_platform = platform;
+#ifdef HAS_ENGINE_MODERN_BPF
+	if(vtable == &scap_modern_bpf_engine) {
+		m_startup_metadata_cache = std::make_unique<sinsp_threadinfo::procfs_metadata_cache>();
+	}
+#endif
 	scap_rc = scap_platform_init(platform, m_platform_lasterr, m_h->m_engine, oargs);
+	m_startup_metadata_cache.reset();
 	if(scap_rc != SCAP_SUCCESS) {
 		throw scap_open_exception(m_platform_lasterr, scap_rc);
 	}
@@ -976,7 +983,11 @@ void sinsp::on_new_entry_from_proc(void* context,
 		}
 		threadinfo_map_t::ptr_t sinsp_tinfo;
 		auto newti = m_threadinfo_factory.create();
-		newti->init(*tinfo, large_envs_enabled());
+		if(m_is_full_procfs_scan_in_progress && m_startup_metadata_cache) {
+			m_startup_metadata_cache->init(*newti, *tinfo, large_envs_enabled());
+		} else {
+			newti->init(*tinfo, large_envs_enabled());
+		}
 		// we haven't run container detection yet, so we don't know the container_id
 		// usergroup_updater should fix it up later
 		m_usergroup_manager->add_user("",

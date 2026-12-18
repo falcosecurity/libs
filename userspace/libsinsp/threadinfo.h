@@ -362,7 +362,15 @@ public:
 	std::string get_path_for_dir_fd(int64_t dir_fd);
 
 	using cgroups_t = std::vector<std::pair<std::string, std::string>>;
+	class procfs_metadata_cache;
+
 	const cgroups_t& cgroups() const;
+
+	// Read the existing storage without materializing a private copy. The view is invalidated
+	// when this thread's cgroups are updated or exposed through the writable plugin subtable.
+	const cgroups_t& cgroups_view() const;
+	// The view is invalidated when args are updated or the writable subtable is exposed.
+	const std::vector<std::string>& args() const;
 
 	//
 	// Core state
@@ -380,9 +388,16 @@ public:
 	bool m_exe_lower_layer;  ///< True if the executable file belongs to lower layer in overlayfs
 	bool m_exe_from_memfd;   ///< True if the executable is stored in fileless memory referenced by
 	                         ///< memfd
-	std::vector<std::string> m_args;  ///< Command line arguments (e.g. "-d1")
-	std::vector<std::string> m_env;   ///< Environment variables
-	cgroups_t m_cgroups;              ///< subsystem-cgroup pairs
+private:
+	mutable std::vector<std::string> m_args;
+
+public:
+	std::vector<std::string> m_env;  ///< Environment variables
+
+private:
+	mutable cgroups_t m_cgroups;
+
+public:
 	uint32_t m_flags;   ///< The thread flags. See the PPM_CL_* declarations in ppm_events_public.h.
 	int64_t m_fdlimit;  ///< The maximum number of FDs this thread can open
 	uint32_t m_uid;     ///< uid
@@ -414,7 +429,11 @@ public:
 
 	uint32_t m_tty;  ///< Number of controlling terminal
 	std::shared_ptr<thread_group_info> m_tginfo;
-	std::string m_cmd_line;
+
+private:
+	mutable std::string m_cmd_line;
+
+public:
 	bool m_filtered_out;  ///< True if this thread is filtered out by the inspector filter from
 	                      ///< saving to a capture
 
@@ -470,6 +489,7 @@ public:
 	void update_cwd(std::string_view cwd);
 	void set_args(const char* args, size_t len);
 	void set_args(const std::vector<std::string>& args);
+	void set_args(std::vector<std::string>&& args);
 	void set_env(const char* env, size_t len, bool can_load_from_proc);
 	void set_cgroups(const char* cgroups, size_t len);
 	void set_cgroups(const std::vector<std::string>& cgroups);
@@ -524,6 +544,21 @@ protected:
 	const std::shared_ptr<ctor_params> m_params;
 
 private:
+	struct procfs_command {
+		std::vector<std::string> args;
+		std::string command_line;
+	};
+
+	void init(const scap_threadinfo& pinfo,
+	          bool can_load_env_from_proc,
+	          const std::shared_ptr<const cgroups_t>* shared_cgroups,
+	          const std::shared_ptr<const procfs_command>* shared_command,
+	          bool share_command_line);
+	void materialize_args() const;
+	void materialize_cgroups() const;
+	void replace_shared_command();
+	void build_command_line(const std::vector<std::string>& args);
+
 	sinsp_threadinfo* get_cwd_root();
 	bool set_env_from_proc();
 	size_t strvec_len(const std::vector<std::string>& strs) const;
@@ -552,11 +587,32 @@ private:
 	uint16_t m_lastevent_cpuid;
 	sinsp_evt::category m_lastevent_category;
 	bool m_removed;
+	bool m_use_shared_command_line = false;
 	// The ptid before the thread joins a group. After that, get_ptid() reads the link of the group.
 	int64_t m_ptid;
 	libsinsp::state::stl_container_table_adapter<decltype(m_args)> m_args_table_adapter;
 	libsinsp::state::stl_container_table_adapter<decltype(m_env)> m_env_table_adapter;
 	libsinsp::state::stl_container_table_adapter<decltype(m_cgroups)> m_cgroups_table_adapter;
+	// Keep startup-only sharing metadata after the event-processing fields.
+	mutable std::shared_ptr<const procfs_command> m_shared_procfs_command;
+	mutable std::shared_ptr<const cgroups_t> m_shared_procfs_cgroups;
+};
+
+// Holds just the first metadata sample of the current process during the startup scan.
+class sinsp_threadinfo::procfs_metadata_cache {
+public:
+	void init(sinsp_threadinfo& thread, const scap_threadinfo& pinfo, bool can_load_env_from_proc);
+
+private:
+	bool m_seeded = false;
+	bool m_has_matching_args = false;
+	bool m_has_matching_cgroups = false;
+	uint64_t m_pid = 0;
+	std::string m_raw_cgroups;
+	std::string m_raw_args;
+	std::string m_comm;
+	std::shared_ptr<const cgroups_t> m_cgroups;
+	std::shared_ptr<const procfs_command> m_command;
 };
 
 /*@}*/
