@@ -710,7 +710,7 @@ uint8_t* sinsp_filter_check_event::extract_abspath(sinsp_evt* evt, uint32_t* len
 	} else if(etype == PPME_SYSCALL_MKDIRAT_X) {
 		dirfdarg = "dirfd";
 		patharg = "path";
-	} else if(etype == PPME_SYSCALL_FCHMODAT_X) {
+	} else if(etype == PPME_SYSCALL_FCHMODAT_X || etype == PPME_SYSCALL_FCHMODAT2_X) {
 		dirfdarg = "dirfd";
 		patharg = "filename";
 	} else if(etype == PPME_SYSCALL_FCHOWNAT_X) {
@@ -747,6 +747,17 @@ uint8_t* sinsp_filter_check_event::extract_abspath(sinsp_evt* evt, uint32_t* len
 
 	const auto dirfd = dirfd_param->as<int64_t>();
 	const auto path = path_param->as<std::string_view>();
+
+	// With `AT_EMPTY_PATH` and an empty filename, fchmodat2 operates on the file `dirfd` refers
+	// to, or on the cwd for `AT_FDCWD`: report the path of that file.
+	if(etype == PPME_SYSCALL_FCHMODAT2_X && path.empty()) {
+		const auto flags_param = evt->get_param(4);
+		if(!flags_param->empty() && (flags_param->as<uint32_t>() & PPM_AT_EMPTY_PATH)) {
+			const std::string fd_path = sinsp_parser::parse_dirfd(*evt, path, dirfd);
+			m_strstorage = sinsp_utils::concatenate_paths("", fd_path);
+			return extract_single_string(m_strstorage, len);
+		}
+	}
 
 	// The same dirfd resolution the parser and the fspath check use. Its result is a
 	// prefix for concatenate_paths(), which inserts no separator of its own, so make

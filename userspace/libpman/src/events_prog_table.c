@@ -191,6 +191,7 @@ event_prog_t exit_event_progs_table[PPM_EVENT_MAX][MAX_FEATURE_CHECKS] = {
         [PPME_SYSCALL_SETREGID_X] = {{.name = "setregid_x"}},
         [PPME_SYSCALL_CLOSE_RANGE_X] = {{.name = "close_range_x"}},
         [PPME_SYSCALL_KEYCTL_X] = {{.name = "keyctl_x"}},
+        [PPME_SYSCALL_FCHMODAT2_X] = {{.name = "fchmodat2_x"}},
 };
 
 ttm_progs_t ttm_progs_table[TTM_MAX] = {
