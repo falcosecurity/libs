@@ -390,7 +390,11 @@ TEST(parser, parse_str) {
 	test_accept("test.str = \"escape double quote \\\" \"");
 	test_accept("test.str = \"escape double quote \\\" \"");
 	test_accept("test.str = 'escape single quote \\' '");
-	test_accept("test.str = 'multiple escape single quote \\' \\\\''");
+	test_accept("test.str = 'multiple escape single quote \\' \\\\'");
+	test_accept("test.str = \"foo\\\\\"");
+	test_accept("test.str = 'foo\\\\'");
+	test_accept("test.str = \"a\\\\\\\\\"");
+	test_accept("test.str = \"a\\\\\\\"b\"");
 	test_accept("test.str = 'mixed \"'");
 	test_accept("test.str = \"mixed '\"");
 	test_accept("test.str = \"bad escape \\ \" ", &tmp_pos);  // todo(jasondellaluce): reject this
@@ -414,6 +418,8 @@ TEST(parser, parse_str) {
 	test_reject("test.str = 'broken escape single quote''");
 	test_reject("test.str = \"mixed \\\'\"");
 	test_reject("test.str = 'mixed \\\"'");
+	test_reject("test.str = \"foo\\\"");
+	test_reject("test.str = \"foo\\\\\\\"");
 
 	// invalid field args
 	test_reject("test.str[0a!@#456:/\\.;!$%^&*[]{}] = testval");
@@ -425,6 +431,19 @@ TEST(parser, parse_str) {
 	test_reject("test.str[   test   ] = testval");
 	test_reject("test.str[ = testval");
 	test_reject("test.str] = testval");
+}
+
+TEST(parser, escaped_backslash_before_closing_quote) {
+	auto check = [](const std::string& in, const std::string& expected) {
+		auto ast = binary_check_expr::create(field_expr::create("test.str"),
+		                                     "=",
+		                                     value_expr::create(expected));
+		test_equal_ast(in, ast.get());
+	};
+	check("test.str = \"foo\\\\\"", "foo\\");
+	check("test.str = 'foo\\\\'", "foo\\");
+	check("test.str = \"a\\\\\\\\\"", "a\\\\");
+	check("test.str = \"a\\\\\\\"b\"", "a\\\"b");
 }
 
 TEST(parser, parse_numbers) {
