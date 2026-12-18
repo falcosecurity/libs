@@ -231,6 +231,25 @@ TEST_F(sys_call_test, bind_error_dropping) {
 	EXPECT_EQ(0, callnum);
 }
 
+TEST_F(sys_call_test, bind_error_dropfailed_before_open) {
+	int callnum = 0;
+
+	// set_dropfailed is called before the engine is opened: the value must be
+	// stored and applied once the inspector is opened.
+	before_open_t setup = [&](sinsp* inspector) { inspector->set_dropfailed(true); };
+
+	event_filter_t filter = [&](sinsp_evt* evt) {
+		return 0 == strcmp(evt->get_name(), "bind") && m_tid_filter(evt);
+	};
+
+	run_callback_t test = [](sinsp* inspector) { bind(0, NULL, 0); };
+
+	captured_event_callback_t callback = [&](const callback_param& param) { callnum++; };
+
+	ASSERT_NO_FATAL_FAILURE({ event_capture::run(test, callback, filter, setup); });
+	EXPECT_EQ(0, callnum);
+}
+
 TEST_F(sys_call_test, close_badfd) {
 	int callnum = 0;
 	event_filter_t filter = [&](sinsp_evt* evt) {
