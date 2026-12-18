@@ -915,7 +915,6 @@ static int32_t scap_read_iflist(scap_reader_t *r,
 	(*addrlist_p)->n_v6_addrs = 0;
 	(*addrlist_p)->v4list = NULL;
 	(*addrlist_p)->v6list = NULL;
-	(*addrlist_p)->totlen = block_length - (ifcnt4 + ifcnt6) * sizeof(uint32_t);
 
 	if(ifcnt4 != 0) {
 		(*addrlist_p)->v4list = (scap_ifinfo_ipv4 *)malloc(ifcnt4 * sizeof(scap_ifinfo_ipv4));
