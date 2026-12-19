@@ -1778,7 +1778,7 @@ std::string buffer_to_multiline_hex(const char* buf, size_t size) {
 			if(i != 0) {
 				ss << "\n";
 			}
-			snprintf(format_buf, SINSP_UTILS_FORMATBUF_LEN, "%03lx | ", i);
+			snprintf(format_buf, SINSP_UTILS_FORMATBUF_LEN, "%03zx | ", i);
 			ss << format_buf;
 		}
 		snprintf(format_buf, SINSP_UTILS_FORMATBUF_LEN, "%02x ", buf[i]);

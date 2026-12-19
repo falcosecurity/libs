@@ -16,6 +16,7 @@ limitations under the License.
 
 */
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <libscap/engine/test_input/test_input_platform.h>
 #include <libscap/scap.h>  // for scap_threadinfo
@@ -44,7 +45,7 @@ static int32_t get_fdinfos(void* ctx,
 
 	return scap_errprintf(platform->m_lasterr,
 	                      0,
-	                      "Could not find thread info for tid %lu",
+	                      "Could not find thread info for tid %" PRIu64,
 	                      tinfo->tid);
 }
 

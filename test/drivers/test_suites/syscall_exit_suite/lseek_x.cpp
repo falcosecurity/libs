@@ -38,7 +38,7 @@ TEST(SyscallExit, lseekX) {
 	evt_test->assert_numeric_param(2, (int64_t)fd);
 
 	/* Parameter 3: offset (type: PT_UINT64) */
-	evt_test->assert_numeric_param(3, offset);
+	evt_test->assert_numeric_param(3, (uint64_t)offset);
 
 	/* Parameter 4: whence (type: PT_ENUMFLAGS8) */
 	evt_test->assert_numeric_param(4, (uint8_t)PPM_SEEK_SET);

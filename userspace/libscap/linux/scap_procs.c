@@ -1811,7 +1811,7 @@ int32_t scap_linux_proc_get(struct scap_platform* platform, int64_t tid, bool sc
 	char* error = linux_platform->m_lasterr;
 
 	if(tid <= 0) {
-		return scap_errprintf(error, 0, "expected positive thread id, got: %ld", tid);
+		return scap_errprintf(error, 0, "expected positive thread id, got: %" PRId64, tid);
 	}
 
 	scap_threadinfo tinfo_storage;
@@ -1848,7 +1848,7 @@ int32_t scap_linux_proc_get(struct scap_platform* platform, int64_t tid, bool sc
 
 	// Fall back to procfs process files lookup.
 	char dir_name[SCAP_MAX_PATH_SIZE];
-	snprintf(dir_name, sizeof(dir_name), "%s/proc/%lu/", scap_get_host_root(), tinfo->pid);
+	snprintf(dir_name, sizeof(dir_name), "%s/proc/%" PRIu64 "/", scap_get_host_root(), tinfo->pid);
 	struct scap_ns_socket_list* sockets_by_ns = NULL;
 	if(!scan_sockets) {
 		sockets_by_ns = (void*)-1;
@@ -2092,7 +2092,7 @@ int32_t scap_linux_get_fdlist(struct scap_platform* platform,
 
 	// Fall back to procfs process files lookup (main thread only).
 	char proc_dir[SCAP_MAX_PATH_SIZE];
-	snprintf(proc_dir, sizeof(proc_dir), "%s/proc/%lu/", scap_get_host_root(), tinfo->pid);
+	snprintf(proc_dir, sizeof(proc_dir), "%s/proc/%" PRIu64 "/", scap_get_host_root(), tinfo->pid);
 	struct scap_ns_socket_list* sockets_by_ns = NULL;
 	res = scap_fd_scan_fd_dir(linux_platform,
 	                          proclist,
@@ -2142,12 +2142,16 @@ int32_t scap_linux_get_fdinfo(struct scap_platform* platform,
 	if(own_files) {
 		snprintf(proc_dir,
 		         sizeof(proc_dir),
-		         "%s/proc/%lu/task/%lu/",
+		         "%s/proc/%" PRIu64 "/task/%" PRIu64 "/",
 		         scap_get_host_root(),
 		         tinfo->pid,
 		         tinfo->tid);
 	} else {
-		snprintf(proc_dir, sizeof(proc_dir), "%s/proc/%lu/", scap_get_host_root(), tinfo->pid);
+		snprintf(proc_dir,
+		         sizeof(proc_dir),
+		         "%s/proc/%" PRIu64 "/",
+		         scap_get_host_root(),
+		         tinfo->pid);
 	}
 	struct scap_ns_socket_list* sockets_by_ns = NULL;
 	res = scap_fd_get_fdinfo(linux_platform,
