@@ -295,6 +295,18 @@ TEST_F(fspath, mkdirat) {
 	test_failed_exit(PPME_SYSCALL_MKDIRAT_X, 4, failed_res, evt_dirfd, path, mode);
 }
 
+TEST_F(fspath, mkdirat_relative_cwd) {
+	// With AT_FDCWD, a relative path resolves against the cwd.
+	test_exit_path(resolved_rel_filename_cwd,
+	               rel_filename,
+	               PPME_SYSCALL_MKDIRAT_X,
+	               4,
+	               res,
+	               evt_dirfd_cwd,
+	               rel_filename,
+	               mode);
+}
+
 TEST_F(fspath, rmdir_2) {
 	test_exit_path(path, path, PPME_SYSCALL_RMDIR_2_X, 2, res, path);
 	test_failed_exit(PPME_SYSCALL_RMDIR_2_X, 2, failed_res, path);
@@ -315,6 +327,18 @@ TEST_F(fspath, unlinkat_2) {
 	               rel_name,
 	               flags);
 	test_failed_exit(PPME_SYSCALL_UNLINKAT_2_X, 4, failed_res, evt_dirfd, name, flags);
+}
+
+TEST_F(fspath, unlinkat_2_relative_cwd) {
+	// With AT_FDCWD, a relative path resolves against the cwd.
+	test_exit_path(resolved_rel_filename2_cwd,
+	               rel_name,
+	               PPME_SYSCALL_UNLINKAT_2_X,
+	               4,
+	               res,
+	               evt_dirfd_cwd,
+	               rel_name,
+	               flags);
 }
 
 TEST_F(fspath, open) {
@@ -499,6 +523,48 @@ TEST_F(fspath, fchmodat_relative_nopath) {
 	               mode);
 }
 
+TEST_F(fspath, fchmodat_relative_cwd) {
+	// With AT_FDCWD, a relative path resolves against the cwd.
+	test_exit_path(resolved_rel_filename_cwd,
+	               rel_filename,
+	               PPME_SYSCALL_FCHMODAT_X,
+	               4,
+	               res,
+	               evt_dirfd_cwd,
+	               rel_filename,
+	               mode);
+}
+
+TEST_F(fspath, fchmodat_relative_dirfd_without_o_directory) {
+	// A directory opened without O_DIRECTORY works as a dirfd too, even though libsinsp
+	// doesn't know it is a directory.
+	const int64_t dirfd = 4;
+	const char *resolved_rel_name_new_dirfd = "/tmp/new-dirfd/tmp/name.txt";
+
+	auto evt = add_event_advance_ts(increasing_ts(),
+	                                1,
+	                                PPME_SYSCALL_OPENAT2_X,
+	                                8,
+	                                dirfd,
+	                                static_cast<int64_t>(PPM_AT_FDCWD),
+	                                new_dirfd_path,
+	                                static_cast<int32_t>(PPM_O_RDONLY),
+	                                mode,
+	                                resolve,
+	                                dev,
+	                                ino);
+	ASSERT_EQ(get_field_as_string(evt, "fd.type"), "file");
+
+	test_exit_path(resolved_rel_name_new_dirfd,
+	               rel_name,
+	               PPME_SYSCALL_FCHMODAT_X,
+	               4,
+	               res,
+	               dirfd,
+	               rel_name,
+	               mode);
+}
+
 TEST_F(fspath, chmod) {
 	test_exit_path(resolved_filename, filename, PPME_SYSCALL_CHMOD_X, 3, res, filename, mode);
 	test_failed_exit(PPME_SYSCALL_CHMOD_X, 3, failed_res, filename, mode);
@@ -569,6 +635,23 @@ TEST_F(fspath, fchownat_relative) {
 	               6,
 	               res,
 	               evt_dirfd,
+	               rel_pathname,
+	               uid,
+	               gid,
+	               flags);
+}
+
+TEST_F(fspath, fchownat_relative_cwd) {
+	// With AT_FDCWD, a relative path resolves against the cwd.
+	const char *rel_pathname = "tmp/pathname";
+	const char *resolved_rel_pathname_cwd = "/root/tmp/pathname";
+
+	test_exit_path(resolved_rel_pathname_cwd,
+	               rel_pathname,
+	               PPME_SYSCALL_FCHOWNAT_X,
+	               6,
+	               res,
+	               evt_dirfd_cwd,
 	               rel_pathname,
 	               uid,
 	               gid,
@@ -834,6 +917,23 @@ TEST_F(fspath, symlinkat_relative) {
 	                        res,
 	                        rel_targetpath,
 	                        linkdirfd,
+	                        rel_linkpath);
+}
+
+TEST_F(fspath, symlinkat_relative_cwd) {
+	// With AT_FDCWD, a relative link path resolves against the cwd. linkdirfd only applies to
+	// the link path, so the target is still reported with an unknown prefix, as above.
+	const char *resolved_rel_targetpath_at_symlinkat = "<UNKNOWN>tmp/targetpath";
+
+	test_exit_source_target(resolved_rel_linkpath,
+	                        rel_linkpath,
+	                        resolved_rel_targetpath_at_symlinkat,
+	                        rel_targetpath,
+	                        PPME_SYSCALL_SYMLINKAT_X,
+	                        4,
+	                        res,
+	                        rel_targetpath,
+	                        evt_dirfd_cwd,
 	                        rel_linkpath);
 }
 

@@ -259,19 +259,22 @@ std::unique_ptr<sinsp_filter_check> sinsp_filter_check_fspath::allocate_new() {
 	return ret;
 }
 
-// Similar to sinsp_parser::parse_dirfd().
-// Makes only sense when called against a directory fdinfo.
-static inline std::string format_dirfd(sinsp_evt* evt) {
-	auto fd_info_dirfd = evt->get_fd_info();
-	if(!fd_info_dirfd || !fd_info_dirfd->is_directory()) {
+// Resolve the dirfd of the event, that is its fd parameter (see get_exit_event_fd_location()),
+// with sinsp_parser::parse_dirfd() like evt.abspath does. It handles `AT_FDCWD` and any fd in
+// the fd table, whatever its type.
+static inline std::string format_dirfd(sinsp_evt* evt, const std::string_view path) {
+	const int fd_location =
+	        get_exit_event_fd_location(static_cast<ppm_event_code>(evt->get_type()));
+	if(fd_location < 0 || static_cast<uint32_t>(fd_location) >= evt->get_num_params()) {
 		return "<UNKNOWN>";
 	}
 
-	if(fd_info_dirfd->m_name.empty() || fd_info_dirfd->m_name.back() == '/') {
-		return fd_info_dirfd->m_name;
+	const auto dirfd_param = evt->get_param(fd_location);
+	if(dirfd_param->empty()) {
+		return "<UNKNOWN>";
 	}
 
-	return fd_info_dirfd->m_name + '/';
+	return sinsp_parser::parse_dirfd(*evt, path, dirfd_param->as<int64_t>());
 }
 
 uint8_t* sinsp_filter_check_fspath::extract_single(sinsp_evt* evt, uint32_t* len) {
@@ -338,21 +341,20 @@ uint8_t* sinsp_filter_check_fspath::extract_single(sinsp_evt* evt, uint32_t* len
 				}
 				break;
 			}
-			// For the following syscalls the event fdinfo is set to their dirfd:
-			// their fd parameter *is* the dirfd (see get_exit_event_fd_location()),
-			// so sinsp_parser::reset() installs it. Set `sdir` to that dirfd's path.
+			// For the following syscalls the fd parameter *is* the dirfd (see
+			// get_exit_event_fd_location()). Set `sdir` to that dirfd's path.
 			case PPME_SYSCALL_NEWFSTATAT_X:
 			case PPME_SYSCALL_FCHOWNAT_X:
 			case PPME_SYSCALL_FCHMODAT_X:
 			case PPME_SYSCALL_MKDIRAT_X:
 			case PPME_SYSCALL_UNLINKAT_2_X:
 			case PPME_SYSCALL_MKNODAT_X:
-				sdir = format_dirfd(evt);
+				sdir = format_dirfd(evt, m_tstr);
 				break;
 			case PPME_SYSCALL_SYMLINKAT_X:  // linkdirfd
 			{
 				if(m_field_id == TYPE_SOURCE) {
-					sdir = format_dirfd(evt);
+					sdir = format_dirfd(evt, m_tstr);
 				} else {
 					sdir = "<UNKNOWN>";
 				}
