@@ -344,11 +344,23 @@ uint8_t* sinsp_filter_check_fspath::extract_single(sinsp_evt* evt, uint32_t* len
 			// For the following syscalls the fd parameter *is* the dirfd (see
 			// get_exit_event_fd_location()). Set `sdir` to that dirfd's path.
 			case PPME_SYSCALL_NEWFSTATAT_X:
-			case PPME_SYSCALL_FCHOWNAT_X:
 			case PPME_SYSCALL_FCHMODAT_X:
 			case PPME_SYSCALL_MKDIRAT_X:
 			case PPME_SYSCALL_UNLINKAT_2_X:
 			case PPME_SYSCALL_MKNODAT_X:
+				sdir = format_dirfd(evt, m_tstr);
+				break;
+			case PPME_SYSCALL_FCHOWNAT_X:
+				// With `AT_EMPTY_PATH` and an empty pathname, fchownat operates on the file
+				// `dirfd` refers to, or on the cwd for `AT_FDCWD`: report the path of that file.
+				// `sdir` stays empty, so the concatenation below only normalizes the path.
+				if(m_tstr.empty()) {
+					const auto flags_param = evt->get_param(5);
+					if(!flags_param->empty() && (flags_param->as<uint32_t>() & PPM_AT_EMPTY_PATH)) {
+						m_tstr = format_dirfd(evt, m_tstr);
+						break;
+					}
+				}
 				sdir = format_dirfd(evt, m_tstr);
 				break;
 			case PPME_SYSCALL_SYMLINKAT_X:  // linkdirfd

@@ -658,6 +658,24 @@ TEST_F(fspath, fchownat_relative_cwd) {
 	               flags);
 }
 
+TEST_F(fspath, fchownat_empty_path) {
+	// With AT_EMPTY_PATH and an empty pathname, fchownat operates on dirfd itself.
+	uint32_t fchownat_flags = PPM_AT_EMPTY_PATH;
+
+	// fs.path.nameraw is an empty string, which verify_fields() can't check because it puts
+	// the value unquoted in filters: events_file.ut.cpp checks it instead.
+	test_exit_path(dirfd_path,
+	               nullptr,
+	               PPME_SYSCALL_FCHOWNAT_X,
+	               6,
+	               res,
+	               evt_dirfd,
+	               "",
+	               uid,
+	               gid,
+	               fchownat_flags);
+}
+
 TEST_F(fspath, quotactl) {
 	// All of these are only used here so not putting in class
 	uint16_t cmd = 0;
