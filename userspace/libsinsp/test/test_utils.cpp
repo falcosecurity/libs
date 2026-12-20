@@ -86,7 +86,7 @@ template std::set<std::string> unordered_set_to_ordered(
 void print_bytes(uint8_t *buf, size_t size) {
 	for(size_t i = 0; i < size; i++) {
 		if(i % 16 == 0) {
-			printf("%03" PRIx64 " | ", i);
+			printf("%03zx | ", i);
 		}
 		printf("%02x ", buf[i]);
 		if(i % 16 == 0xf) {

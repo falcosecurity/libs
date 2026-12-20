@@ -2179,14 +2179,14 @@ inline void sinsp_parser::infer_send_sendto_sendmsg_fdinfo(sinsp_evt &evt) const
 		const uint32_t domain = (addr_family == AF_INET) ? PPM_AF_INET : PPM_AF_INET6;
 
 #ifndef _WIN32
-		SINSP_DEBUG(
-		        "Call to send*() with fd=%d; missing socket() "
-		        "data. Adding socket %s/SOCK_DGRAM/IPPROTO_UDP "
-		        "for command '%s', pid %d",
-		        fd,
-		        (domain == PPM_AF_INET) ? "PPM_AF_INET" : "PPM_AF_INET6",
-		        evt.get_tinfo()->get_comm().c_str(),
-		        evt.get_tinfo()->m_pid);
+		SINSP_DEBUG("Call to send*() with fd=%" PRId64
+		            "; missing socket() "
+		            "data. Adding socket %s/SOCK_DGRAM/IPPROTO_UDP "
+		            "for command '%s', pid %" PRId64,
+		            fd,
+		            (domain == PPM_AF_INET) ? "PPM_AF_INET" : "PPM_AF_INET6",
+		            evt.get_tinfo()->get_comm().c_str(),
+		            evt.get_tinfo()->m_pid);
 #endif
 
 		// Here we're assuming send*() means SOCK_DGRAM/UDP, but it

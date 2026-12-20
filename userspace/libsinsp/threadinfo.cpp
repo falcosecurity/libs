@@ -484,14 +484,16 @@ void sinsp_threadinfo::set_env(const char* const env, size_t len, const bool can
 		// this may fail for short-lived processes
 		if(set_env_from_proc()) {
 			libsinsp_logger()->format(sinsp_logger::SEV_DEBUG,
-			                          "Large environment for process %lu [%s], loaded from /proc",
+			                          "Large environment for process %" PRId64
+			                          " [%s], loaded from /proc",
 			                          m_pid,
 			                          m_comm.c_str());
 			return;
 		}
 
 		libsinsp_logger()->format(sinsp_logger::SEV_INFO,
-		                          "Failed to load environment for process %lu [%s] from /proc, "
+		                          "Failed to load environment for process %" PRId64
+		                          " [%s] from /proc, "
 		                          "using first %d bytes",
 		                          m_pid,
 		                          m_comm.c_str(),
