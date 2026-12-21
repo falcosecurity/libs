@@ -963,6 +963,11 @@ public:
 	uint32_t m_snaplen;
 
 	//
+	// Saved dropfailed
+	//
+	bool m_dropfailed;
+
+	//
 	// Saved increased capture range
 	//
 	struct {
