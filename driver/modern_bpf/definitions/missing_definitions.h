@@ -630,6 +630,14 @@
 #define FMODE_CREATED (/*(__force fmode_t) */ 0x100000)
 
 //////////////////////////
+// inode ctime flags
+//////////////////////////
+
+/* `include/linux/fs.h` from kernel source tree (Linux 6.13+). */
+
+#define I_CTIME_QUERIED (1U << 31)
+
+//////////////////////////
 // flock flags
 //////////////////////////
 
