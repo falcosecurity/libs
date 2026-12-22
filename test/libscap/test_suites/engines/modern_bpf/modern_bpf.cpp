@@ -655,3 +655,32 @@ TEST(modern_bpf, iterator_listening_ipv4_socket_is_a_server) {
 	EXPECT_EQ(out.fdinfo.info.ipv4serverinfo.port, ntohs(addr.sin_port));
 	EXPECT_EQ(out.fdinfo.info.ipv4serverinfo.l4proto, SCAP_L4_TCP);
 }
+
+// An unnamed pipe must get the name procfs shows for it, as in the procfs scan.
+TEST(modern_bpf, iterator_unnamed_pipe_has_procfs_name) {
+	char error_buffer[FILENAME_MAX]{};
+	int ret = 0;
+	scap_t* h = open_modern_bpf_engine(error_buffer, &ret, 4 * 4096, 1, true);
+	ASSERT_FALSE(!h || ret != SCAP_SUCCESS) << "unable to open modern bpf engine: " << error_buffer;
+
+	int fds[2];
+	ASSERT_EQ(pipe(fds), 0);
+	char link_name[SCAP_MAX_PATH_SIZE]{};
+	const std::string link_path = "/proc/self/fd/" + std::to_string(fds[0]);
+	const ssize_t link_len = readlink(link_path.c_str(), link_name, sizeof(link_name) - 1);
+	fetched_fd out;
+	char err[SCAP_LASTERR_SIZE]{};
+	const int32_t res = fetch_fd_with_iterator(fds[0], out, err);
+	close(fds[0]);
+	close(fds[1]);
+	scap_close(h);
+
+	if(res == SCAP_NOT_SUPPORTED) {
+		GTEST_SKIP() << "dumping files with BPF iterators is not supported";
+	}
+	ASSERT_EQ(res, SCAP_SUCCESS) << err;
+	ASSERT_GT(link_len, 0);
+	ASSERT_TRUE(out.found) << "fd " << fds[0] << " not fetched";
+	EXPECT_EQ(out.fdinfo.type, SCAP_FD_FIFO);
+	EXPECT_STREQ(out.fdinfo.info.fname, link_name);
+}
