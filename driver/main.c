@@ -2317,7 +2317,7 @@ TRACEPOINT_PROBE(sched_switch_probe,
 
 static __always_inline int siginfo_not_a_pointer(struct siginfo *info) {
 #ifdef SEND_SIG_FORCED
-	return info == SEND_SIG_NOINFO || info == SEND_SIG_PRIV || SEND_SIG_FORCED;
+	return info == SEND_SIG_NOINFO || info == SEND_SIG_PRIV || info == SEND_SIG_FORCED;
 #else
 	return info == (struct siginfo *)SEND_SIG_NOINFO || info == (struct siginfo *)SEND_SIG_PRIV;
 #endif
