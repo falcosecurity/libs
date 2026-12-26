@@ -6213,8 +6213,20 @@ static pid_t find_new_reaper_pid(struct task_struct *father) {
 	 * We check pid->level, this is slightly more efficient than
 	 * task_active_pid_ns(reaper) != task_active_pid_ns(father).
 	 */
-	for(possible_reaper = father->real_parent; task_pid(possible_reaper)->level == father_ns_level;
-	    possible_reaper = possible_reaper->real_parent) {
+	for(possible_reaper = father->real_parent;; possible_reaper = possible_reaper->real_parent) {
+		/* We don't hold tasklist_lock, so an ancestor can be released
+		 * concurrently and its pid set to NULL.
+		 */
+		struct pid *volatile pid = task_pid(possible_reaper);
+		if(pid == NULL) {
+			/* Let userspace find the reaper */
+			return -1;
+		}
+
+		if(pid->level != father_ns_level) {
+			break;
+		}
+
 		/* Here we could also check for child_ns_reaper
 		 * but the kernel checks against init_task, so we are fine.
 		 */
