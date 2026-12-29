@@ -413,7 +413,6 @@ static int32_t parse_procfs_proc_pid_stat_impl(const int fd,
 	char buffer[4096];
 	const ssize_t read_bytes = read_exact(fd, buffer, sizeof(buffer) - 1);
 	if(read_bytes <= 0) {
-		ASSERT(false);
 		return scap_errprintf(error, errno, "can't read stat file %s", filename);
 	}
 	buffer[read_bytes] = '\0';
