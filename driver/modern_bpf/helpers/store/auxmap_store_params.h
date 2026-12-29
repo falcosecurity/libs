@@ -1576,16 +1576,11 @@ typedef struct {
 	unsigned long iov_cnt;
 	unsigned long len_to_read;
 	unsigned long total_size_to_read;
-	bool truncated;
 } iovec_data_loop_ctx_t;
 
 static long iovec_data_loop_callback(uint32_t index, void *ctx) {
 	iovec_data_loop_ctx_t *c = (iovec_data_loop_ctx_t *)ctx;
 
-	if(c->total_size_to_read > c->len_to_read) {
-		c->total_size_to_read = c->len_to_read;
-		return 1;
-	}
 	if(index >= c->iov_cnt) {
 		return 1;
 	}
@@ -1605,11 +1600,14 @@ static long iovec_data_loop_callback(uint32_t index, void *ctx) {
 	                                    iovec[j].iov_len,
 	                                    USER);
 	if(!bytes_read) {
-		c->truncated = true;
 		return 1;
 	}
 	c->total_size_to_read += bytes_read;
-	return 0;
+
+	/* Check this here and not at the start of the next iteration. Some kernels (e.g. 6.1) verify
+	 * the callback as if it ran only once: there the total would always be 0, and the verifier
+	 * would remove the check as dead code. */
+	return c->total_size_to_read >= c->len_to_read;
 }
 
 static __noinline void auxmap__store_iovec_data_param_64_bpf_loop(struct auxiliary_map *auxmap,
@@ -1632,16 +1630,16 @@ static __noinline void auxmap__store_iovec_data_param_64_bpf_loop(struct auxilia
 	        .iov_cnt = iov_cnt,
 	        .len_to_read = len_to_read,
 	        .total_size_to_read = 0,
-	        .truncated = false,
 	};
 
 	bpf_loop(MAX_IOVCNT, iovec_data_loop_callback, &ctx, 0);
 
-	/* Same len enforcement as the for-loop version: when we did not stop early
-	 * on a failed read, clamp payload_pos so we never exceed len_to_read. */
-	if(!ctx.truncated) {
-		auxmap->payload_pos = initial_payload_pos + ctx.total_size_to_read;
+	/* The last iovec we read could have overcome the max `len_to_read`. A failed read doesn't move
+	 * `payload_pos`, so this is correct also when we stopped on one. */
+	if(ctx.total_size_to_read > len_to_read) {
+		ctx.total_size_to_read = len_to_read;
 	}
+	auxmap->payload_pos = initial_payload_pos + ctx.total_size_to_read;
 	push__param_len(auxmap->data, &auxmap->lengths_pos, ctx.total_size_to_read);
 }
 
