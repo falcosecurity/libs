@@ -36,10 +36,12 @@ int32_t scap_proc_read_thread(struct scap_linux_platform* linux_platform,
 #include <linux/capability.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <cerrno>
 #include <climits>
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -238,4 +240,33 @@ TEST_F(scap_procs_environ, readable_environ) {
 	ASSERT_EQ(m_captured.calls, 1);
 	ASSERT_EQ(m_captured.tinfo.env_len, sizeof(k_fake_environ));
 	EXPECT_EQ(memcmp(m_captured.tinfo.env, k_fake_environ, sizeof(k_fake_environ)), 0);
+}
+
+// A process that exits between the open and the read of its stat file fails the thread retrieval
+// with an error.
+TEST_F(scap_procs_environ, exit_before_stat_read_fails) {
+	const pid_t child = fork();
+	ASSERT_NE(child, -1) << strerror(errno);
+	if(child == 0) {
+		pause();
+		_exit(0);
+	}
+	const std::string child_stat = "/proc/" + std::to_string(child) + "/stat";
+	const int fd = open(child_stat.c_str(), O_RDONLY);
+	const int open_errno = errno;
+	kill(child, SIGKILL);
+	ASSERT_EQ(waitpid(child, nullptr, 0), child) << strerror(errno);
+	ASSERT_NE(fd, -1) << strerror(open_errno);
+
+	// An open through this link still succeeds, but a read fails, because the child is gone.
+	const std::string link = m_fake_dir + "stat";
+	const std::string target = "/proc/self/fd/" + std::to_string(fd);
+	ASSERT_EQ(unlink(link.c_str()), 0) << strerror(errno);
+	ASSERT_EQ(symlink(target.c_str(), link.c_str()), 0) << strerror(errno);
+
+	EXPECT_EQ(read_thread(), SCAP_FAILURE);
+	EXPECT_NE(strstr(m_error, "can't read stat file"), nullptr) << m_error;
+	EXPECT_NE(strstr(m_error, strerror(ESRCH)), nullptr) << m_error;
+	EXPECT_EQ(m_captured.calls, 0);
+	close(fd);
 }
