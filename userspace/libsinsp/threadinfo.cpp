@@ -410,7 +410,6 @@ void sinsp_threadinfo::init(const scap_threadinfo& pinfo, const bool can_load_en
 	m_flags |= PPM_CL_ACTIVE;  // Assume that all the threads coming from /proc are real, active
 	                           // threads
 	m_fdtable->clear();
-	m_fdtable->set_tid(m_tid);
 	m_fdlimit = pinfo.fdlimit;
 
 	m_cap_permitted = pinfo.cap_permitted;

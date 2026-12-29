@@ -23,7 +23,6 @@ limitations under the License.
 
 #include <libsinsp/fdtable.h>
 #include <libsinsp/sinsp_int.h>
-#include <libscap/scap-int.h>
 
 static const auto s_fdtable_static_fields = sinsp_fdinfo::get_static_fields();
 
@@ -38,8 +37,7 @@ sinsp_fdtable::sinsp_fdtable(const std::shared_ptr<ctor_params>& params):
         extensible_table{type_tag<sinsp_fdinfo>{}, "file_descriptors", &s_fdtable_static_fields},
         m_params{params},
         m_table{empty_contents()},
-        m_entries_maybe_shared{false},
-        m_tid{0} {
+        m_entries_maybe_shared{false} {
 	reset_cache();
 }
 
@@ -71,7 +69,6 @@ const std::shared_ptr<sinsp_fdinfo>& sinsp_fdtable::find_ref(int64_t fd) const {
 
 		m_last_accessed_fd = fd;
 		m_last_accessed_fdinfo = fdit->second;
-		lookup_device(*m_last_accessed_fdinfo);
 		return m_last_accessed_fdinfo;
 	}
 }
@@ -245,33 +242,6 @@ void sinsp_fdtable::reset_cache() const {
 	m_last_accessed_fd = -1;
 }
 
-// Lazily resolves the device number of file entries coming from a proc scan.
-// This is the one entry write allowed on the read-only lookup path: it is an
-// idempotent, derived fill (same mount id resolves to the same device no
-// matter which table triggers it), so performing it on an entry shared with
-// other fd tables is safe and does not require copy-on-write.
-//
-// That holds only for an answer. A failed lookup must leave the mount id in
-// place, or it would take the entry's last chance to ever resolve with it --
-// and on a shared entry it would take it away from every other table too,
-// including tables whose own tid can still be read.
-void sinsp_fdtable::lookup_device(sinsp_fdinfo& fdi) const {
-#ifndef _WIN32
-	if(m_params->m_sinsp_mode.is_offline() ||
-	   (m_params->m_sinsp_mode.is_plugin() && !is_syscall_plugin_enabled())) {
-		return;
-	}
-
-	if(m_tid != 0 && m_tid != static_cast<uint64_t>(-1) && fdi.is_file() && fdi.m_dev == 0 &&
-	   fdi.m_mount_id != 0) {
-		fdi.m_dev = scap_get_device_by_mount_id(m_params->m_scap_platform, m_tid, fdi.m_mount_id);
-		if(fdi.m_dev != 0) {
-			fdi.m_mount_id = 0;  // resolved, don't ask again
-		}
-	}
-#endif  // _WIN32
-}
-
 const sinsp_fdinfo* sinsp_fdtable::find(const int64_t fd) const {
 	return find_ref(fd).get();
 }
@@ -305,7 +275,6 @@ sinsp_fdinfo* sinsp_fdtable::find_mut(const int64_t fd) {
 	}
 	m_last_accessed_fd = fd;
 	m_last_accessed_fdinfo = it->second;
-	lookup_device(*fdinfo);
 	return fdinfo;
 }
 

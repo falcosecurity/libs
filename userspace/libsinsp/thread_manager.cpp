@@ -244,10 +244,6 @@ void sinsp_thread_manager::share_fd_table_of_group(sinsp_threadinfo& tinfo) {
 				member->adopt_fd_table(tinfo.get_fd_table_handle());
 			}
 		}
-		// A zombie leader cannot serve the mount lookup of its fresh table: a live thread does.
-		if(tinfo.is_dead()) {
-			move_fd_table_lookup_off(tinfo);
-		}
 		return;
 	}
 
@@ -276,11 +272,6 @@ void sinsp_thread_manager::share_fd_table_of_group(sinsp_threadinfo& tinfo) {
 			});
 		}
 		tinfo.adopt_fd_table(table);
-		// The table reads mount information through a thread that holds it. A zombie leader
-		// cannot serve that.
-		if(!tinfo.is_dead() && !is_live_holder_of(table->get_tid(), *table)) {
-			table->set_tid(tinfo.m_tid);
-		}
 		break;
 	}
 
@@ -304,31 +295,9 @@ void sinsp_thread_manager::rescan_files_sharing(sinsp_threadinfo& known,
 	if(known.is_main_thread() || known.m_tginfo == nullptr) {
 		return;
 	}
-	move_fd_table_lookup_off(known);
 	known.adopt_fd_table(scanned.get_fd_table_handle());
 	known.m_flags = (known.m_flags & ~PPM_CL_CLONE_FILES) | (scanned.m_flags & PPM_CL_CLONE_FILES);
 	share_fd_table_of_group(known);
-}
-
-bool sinsp_thread_manager::is_live_holder_of(int64_t tid, const sinsp_fdtable& table) {
-	const auto& thread = m_threadtable.get_ref(tid);
-	return thread != nullptr && !thread->is_dead() && thread->get_fd_table() == &table;
-}
-
-/* The table of `leaving` keeps reading mount information through a thread that still holds it */
-void sinsp_thread_manager::move_fd_table_lookup_off(sinsp_threadinfo& leaving) {
-	sinsp_fdtable& table = leaving.get_fdtable();
-	if(table.get_tid() != static_cast<uint64_t>(leaving.m_tid)) {
-		return;
-	}
-	for(const auto& thread : leaving.m_tginfo->get_thread_list()) {
-		auto owner = thread.borrow();
-		if(owner != nullptr && owner != &leaving && owner->m_tginfo == leaving.m_tginfo &&
-		   is_live_holder_of(owner->m_tid, table)) {
-			table.set_tid(owner->m_tid);
-			return;
-		}
-	}
 }
 
 /* Log a parent link that the rank check refused. Only bad or missing data asks for one. */
@@ -689,7 +658,6 @@ void sinsp_thread_manager::remove_thread(int64_t tid) {
 	 * so it is marked as removed.
 	 */
 	thread_to_remove->set_removed();
-	move_fd_table_lookup_off(*thread_to_remove);
 
 	/* [Remove main thread]
 	 * We remove the main thread if there are no other threads in the group.

@@ -172,12 +172,9 @@ sinsp::sinsp(bool with_metrics):
         m_fdtable_dyn_fields{libsinsp::state::dynamic_field_infos::make<sinsp_fdinfo>()},
         m_fdinfo_factory{this, &m_external_event_processor, m_fdtable_dyn_fields},
         m_fdtable_ctor_params{std::make_shared<sinsp_fdtable::ctor_params>(
-                sinsp_fdtable::ctor_params{m_mode,
-                                           s_max_fdtable_size,
+                sinsp_fdtable::ctor_params{s_max_fdtable_size,
                                            m_fdinfo_factory,
-                                           m_input_plugin,
-                                           m_sinsp_stats_v2,
-                                           m_platform})},
+                                           m_sinsp_stats_v2})},
         m_fdtable_factory{m_fdtable_ctor_params},
         // After m_threadinfo_ctor_params initialization, the thread manager and the usergroup
         // manager refer to non-initialized sinsp's fields. This is not a problem as long
