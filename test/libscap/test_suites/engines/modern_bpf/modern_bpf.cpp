@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <sched.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <helpers/engines.h>
 #include <libpman.h>
 #include <libscap/linux/scap_linux_platform.h>
@@ -676,4 +677,37 @@ TEST(modern_bpf, iterator_listening_ipv4_socket_is_a_server) {
 	EXPECT_EQ(out.fdinfo.type, SCAP_FD_IPV4_SERVSOCK);
 	EXPECT_EQ(out.fdinfo.info.ipv4serverinfo.port, ntohs(addr.sin_port));
 	EXPECT_EQ(out.fdinfo.info.ipv4serverinfo.l4proto, SCAP_L4_TCP);
+}
+
+/*=============================== ITERATORS: FILES ===========================*/
+
+// A file has the device number of its filesystem, for a regular file and for a device node.
+TEST(modern_bpf, iterator_file_has_a_device_number) {
+	char error_buffer[FILENAME_MAX]{};
+	int ret = 0;
+	scap_t* h = open_modern_bpf_engine(error_buffer, &ret, 4 * 4096, 1, true);
+	ASSERT_FALSE(!h || ret != SCAP_SUCCESS) << "unable to open modern bpf engine: " << error_buffer;
+
+	// On these filesystems, `st_dev` is the device number of the filesystem.
+	for(const char* const path : {"/proc/self/status", "/dev/null"}) {
+		SCOPED_TRACE(path);
+		const int fd = open(path, O_RDONLY);
+		struct stat sb {};
+		const int stat_res = fd < 0 ? -1 : fstat(fd, &sb);
+		fetched_fd out;
+		char err[SCAP_LASTERR_SIZE]{};
+		const int32_t res = fetch_fd_with_iterator(fd, out, err);
+		close(fd);
+		if(res == SCAP_NOT_SUPPORTED) {
+			scap_close(h);
+			GTEST_SKIP() << "dumping files with BPF iterators is not supported";
+		}
+		EXPECT_EQ(stat_res, 0);
+		EXPECT_EQ(res, SCAP_SUCCESS) << err;
+		EXPECT_TRUE(out.found) << "fd " << fd << " not fetched";
+		EXPECT_EQ(out.fdinfo.type, SCAP_FD_FILE_V2);
+		EXPECT_NE(out.fdinfo.info.regularinfo.dev, 0u);
+		EXPECT_EQ(out.fdinfo.info.regularinfo.dev, static_cast<uint32_t>(sb.st_dev));
+	}
+	scap_close(h);
 }

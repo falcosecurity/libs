@@ -398,6 +398,15 @@ static __always_inline uint64_t extract__ino_from_inode(struct inode *f_inode) {
 }
 
 /**
+ * @brief Return the encoded device number of the filesystem that contains `f_inode`.
+ *
+ * @return the device number.
+ */
+static __always_inline dev_t extract__dev_from_inode(struct inode *f_inode) {
+	return encode_dev(BPF_CORE_READ(f_inode, i_sb, s_dev));
+}
+
+/**
  * @brief Return the last status change time from `f_inode`.
  *
  * @param time pointer to the time spec we have to fill.
