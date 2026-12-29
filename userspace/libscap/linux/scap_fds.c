@@ -326,54 +326,6 @@ static void read_mountinfo(const int fd, struct scap_file_devs *devs) {
 	}
 }
 
-uint32_t scap_linux_get_device_by_mount_id(struct scap_platform *platform,
-                                           const int64_t tid,
-                                           unsigned long requested_mount_id) {
-	struct scap_linux_platform *linux_platform = (struct scap_linux_platform *)platform;
-
-	scap_mountinfo *mountinfo;
-	HASH_FIND_INT64(linux_platform->m_dev_list, &requested_mount_id, mountinfo);
-	if(mountinfo != NULL) {
-		return mountinfo->dev;
-	}
-
-	char filename[SCAP_MAX_PATH_SIZE];
-	snprintf(filename,
-	         sizeof(filename),
-	         "%s/proc/%" PRIu64 "/mountinfo",
-	         scap_get_host_root(),
-	         tid);
-	const int fd = open(filename, O_RDONLY, 0);
-	if(fd < 0) {
-		return 0;
-	}
-
-	struct scap_file_devs devs = {};
-	read_mountinfo(fd, &devs);
-	close(fd);
-	const uint32_t mount_id = (uint32_t)requested_mount_id;
-	struct scap_file_dev *entry;
-	HASH_FIND_INT(devs.entries, &mount_id, entry);
-	const uint32_t dev = entry != NULL ? entry->dev : 0;
-	scap_fd_free_file_devs(&devs);
-	if(dev == 0) {
-		return 0;
-	}
-
-	mountinfo = malloc(sizeof(*mountinfo));
-	if(mountinfo == NULL) {
-		return dev;
-	}
-	mountinfo->mount_id = requested_mount_id;
-	mountinfo->dev = dev;
-	int32_t uth_status = SCAP_SUCCESS;
-	HASH_ADD_INT64(linux_platform->m_dev_list, mount_id, mountinfo);
-	if(uth_status != SCAP_SUCCESS) {
-		free(mountinfo);
-	}
-	return dev;
-}
-
 void scap_fd_free_file_devs(struct scap_file_devs *devs) {
 	struct scap_file_dev *entry, *tmp;
 	HASH_ITER(hh, devs->entries, entry, tmp) {

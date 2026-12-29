@@ -27,8 +27,6 @@ extern "C" {
 #include <libscap/engine_handle.h>
 #include <libscap/scap_log.h>
 
-struct scap_mountinfo;
-
 /* Fetch APIs callbacks and related context. */
 struct scap_fetch_callbacks {
 	proc_entry_callback proc_entry_cb;
@@ -167,7 +165,6 @@ struct scap_linux_platform {
 	struct scap_platform m_generic;
 
 	char* m_lasterr;
-	struct scap_mountinfo* m_dev_list;
 	uint32_t m_fd_lookup_limit;
 	bool m_minimal_scan;
 	struct scap_cgroup_interface m_cgroups;

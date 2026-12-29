@@ -40,15 +40,3 @@ void scap_fd_free_proc_fd_table(scap_threadinfo *tinfo) {
 		scap_fd_free_table(&tinfo->fdlist);
 	}
 }
-
-//
-// Free the device table
-//
-void scap_free_device_table(scap_mountinfo *dev_list) {
-	scap_mountinfo *dev, *tdev;
-
-	HASH_ITER(hh, dev_list, dev, tdev) {
-		HASH_DEL(dev_list, dev);
-		free(dev);
-	}
-}

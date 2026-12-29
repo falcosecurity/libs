@@ -37,12 +37,6 @@ limitations under the License.
 static int32_t scap_linux_close_platform(struct scap_platform* platform) {
 	struct scap_linux_platform* linux_platform = (struct scap_linux_platform*)platform;
 
-	// Free the device table
-	if(linux_platform->m_dev_list != NULL) {
-		scap_free_device_table(linux_platform->m_dev_list);
-		linux_platform->m_dev_list = NULL;
-	}
-
 	scap_cgroup_clear_cache(&linux_platform->m_cgroups);
 
 	return SCAP_SUCCESS;
@@ -112,7 +106,6 @@ int32_t scap_linux_init_platform(struct scap_platform* platform,
 static const struct scap_platform_vtable scap_linux_platform_vtable = {
         .init_platform = scap_linux_init_platform,
         .refresh_addr_list = scap_linux_create_iflist,
-        .get_device_by_mount_id = scap_linux_get_device_by_mount_id,
         .get_proc = scap_linux_proc_get,
         .refresh_proc_table = scap_linux_refresh_proc_table,
         .is_thread_alive = scap_linux_is_thread_alive,
