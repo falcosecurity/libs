@@ -175,6 +175,7 @@ struct scap_linux_platform {
 	// /proc scan parameters
 	uint64_t m_proc_scan_timeout_ms;
 	uint64_t m_proc_scan_log_interval_ms;
+	uint64_t m_proc_scan_mountinfo_timeout_ms;
 
 	falcosecurity_log_fn m_log_fn;
 

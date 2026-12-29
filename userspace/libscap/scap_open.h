@@ -46,7 +46,10 @@ typedef struct scap_open_args {
 	uint64_t proc_scan_timeout_ms;  //< Timeout in msec, after which so-far-successful scan of /proc
 	                                // should be cut short with success return
 	uint64_t proc_scan_log_interval_ms;  //< Interval for logging progress messages from /proc scan
-	void* engine_params;                 ///< engine-specific params.
+	uint64_t proc_scan_mountinfo_timeout_ms;  //< Total time in msec that a scan of /proc can spend
+	                                          // on mountinfo files. After it, the scan continues,
+	                                          // but some files get no device number
+	void* engine_params;                      ///< engine-specific params.
 } scap_open_args;
 
 #ifdef __cplusplus

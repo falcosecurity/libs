@@ -31,6 +31,15 @@ struct scap_ns_socket_list {
 	UT_hash_handle hh;
 };
 
+struct scap_file_dev;
+struct scap_file_devs {
+	struct scap_file_dev* entries;  // by mount id
+	uint64_t mountinfo_timeout_ms;  // the limit for mountinfo_ns, 0 for no limit
+	uint64_t mountinfo_ns;          // the time spent on mountinfo files
+	uint32_t mountinfo_tid;         // the task of the last mountinfo read
+	uint64_t skipped_files;         // files without a device number because of the time limit
+};
+
 struct ppm_proclist_info;
 struct scap_platform;
 struct scap_linux_platform;
@@ -77,6 +86,10 @@ int32_t scap_linux_get_file_path(struct scap_platform* platform,
 // read all sockets and add them to the socket table hashed by their ino
 int32_t scap_fd_read_sockets(char* procdir, struct scap_ns_socket_list* sockets, char* error);
 void scap_fd_free_ns_sockets_list(struct scap_ns_socket_list** sockets);
+void scap_fd_free_file_devs(struct scap_file_devs* devs);
+// log a warning if the time limit for mountinfo files left some files without a device number
+void scap_fd_warn_skipped_file_devs(struct scap_linux_platform const* linux_platform,
+                                    struct scap_file_devs const* devs);
 // read the file descriptors for a given process directory
 int32_t scap_fd_scan_fd_dir(struct scap_linux_platform* linux_platform,
                             struct scap_proclist* proclist,
@@ -84,6 +97,7 @@ int32_t scap_fd_scan_fd_dir(struct scap_linux_platform* linux_platform,
                             uint32_t tid,
                             scap_threadinfo* pi,
                             struct scap_ns_socket_list** sockets_by_ns,
+                            struct scap_file_devs* devs,
                             uint64_t* num_fds_ret,
                             char* error);
 // read the file descriptor info for a given process directory, and report it for `tid`
@@ -94,4 +108,5 @@ int32_t scap_fd_get_fdinfo(struct scap_linux_platform const* linux_platform,
                            scap_threadinfo* tinfo,
                            int fd,
                            struct scap_ns_socket_list** sockets_by_ns,
+                           struct scap_file_devs* devs,
                            char* error);

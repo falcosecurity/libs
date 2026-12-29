@@ -1078,6 +1078,7 @@ static int32_t scap_proc_add_from_proc(struct scap_linux_platform* linux_platfor
                                        uint32_t tid,
                                        char* procdirname,
                                        struct scap_ns_socket_list** sockets_by_ns,
+                                       struct scap_file_devs* devs,
                                        uint64_t* num_fds_ret,
                                        uint64_t* const files_ref_tid,
                                        char* error) {
@@ -1331,6 +1332,7 @@ static int32_t scap_proc_add_from_proc(struct scap_linux_platform* linux_platfor
 	                           new_tinfo->tid,
 	                           new_tinfo,
 	                           sockets_by_ns,
+	                           devs,
 	                           num_fds_ret,
 	                           error);
 }
@@ -1343,6 +1345,7 @@ int32_t scap_proc_read_thread(struct scap_linux_platform* linux_platform,
                               char* error,
                               bool scan_sockets) {
 	struct scap_ns_socket_list* sockets_by_ns = NULL;
+	struct scap_file_devs devs = {};
 
 	char add_error[SCAP_LASTERR_SIZE];
 
@@ -1355,6 +1358,7 @@ int32_t scap_proc_read_thread(struct scap_linux_platform* linux_platform,
 	                                            tid,
 	                                            procdirname,
 	                                            &sockets_by_ns,
+	                                            &devs,
 	                                            NULL,
 	                                            NULL,
 	                                            add_error);
@@ -1370,6 +1374,7 @@ int32_t scap_proc_read_thread(struct scap_linux_platform* linux_platform,
 	if(scan_sockets && sockets_by_ns != NULL) {
 		scap_fd_free_ns_sockets_list(&sockets_by_ns);
 	}
+	scap_fd_free_file_devs(&devs);
 
 	return res;
 }
@@ -1420,6 +1425,8 @@ static int32_t fetch_procfs_procs_files(struct scap_linux_platform* linux_platfo
 
 	char procfs_proc_dir[SCAP_MAX_PATH_SIZE];
 	struct scap_ns_socket_list* sockets_by_ns = NULL;
+	struct scap_file_devs devs = {.mountinfo_timeout_ms =
+	                                      linux_platform->m_proc_scan_mountinfo_timeout_ms};
 	bool timeout_expired = false;
 
 	while(!timeout_expired) {
@@ -1445,6 +1452,7 @@ static int32_t fetch_procfs_procs_files(struct scap_linux_platform* linux_platfo
 		                                        pid,
 		                                        NULL,
 		                                        &sockets_by_ns,
+		                                        &devs,
 		                                        &num_fds_this_proc,
 		                                        error);
 		if(res != SCAP_SUCCESS) {
@@ -1502,6 +1510,8 @@ static int32_t fetch_procfs_procs_files(struct scap_linux_platform* linux_platfo
 	if(sockets_by_ns != NULL) {
 		scap_fd_free_ns_sockets_list(&sockets_by_ns);
 	}
+	scap_fd_warn_skipped_file_devs(linux_platform, &devs);
+	scap_fd_free_file_devs(&devs);
 
 	// Perform timing processing if configured.
 	if(!do_timing) {
@@ -1551,6 +1561,7 @@ static int32_t _scap_proc_scan_proc_dir_impl(struct scap_linux_platform* linux_p
                                              char* procdirname,
                                              int parenttid,
                                              uint64_t files_ref_tid,
+                                             struct scap_file_devs* devs,
                                              char* error) {
 	DIR* dir_p;
 	struct dirent* dir_entry_p;
@@ -1639,6 +1650,7 @@ static int32_t _scap_proc_scan_proc_dir_impl(struct scap_linux_platform* linux_p
 		                              tid,
 		                              procdirname,
 		                              &sockets_by_ns,
+		                              devs,
 		                              &num_fds_this_proc,
 		                              &ref_tid,
 		                              add_error);
@@ -1670,6 +1682,7 @@ static int32_t _scap_proc_scan_proc_dir_impl(struct scap_linux_platform* linux_p
 			                                 childdir,
 			                                 tid,
 			                                 ref_tid,
+			                                 devs,
 			                                 error) == SCAP_FAILURE) {
 				res = SCAP_FAILURE;
 				break;
@@ -1852,17 +1865,20 @@ int32_t scap_linux_proc_get(struct scap_platform* platform, int64_t tid, bool sc
 	if(!scan_sockets) {
 		sockets_by_ns = (void*)-1;
 	}
+	struct scap_file_devs devs = {};
 	res = scap_fd_scan_fd_dir(linux_platform,
 	                          proclist,
 	                          dir_name,
 	                          tinfo->pid,
 	                          tinfo,
 	                          &sockets_by_ns,
+	                          &devs,
 	                          &num_files_fetched,
 	                          error);
 	if(sockets_by_ns != NULL && sockets_by_ns != (void*)-1) {
 		scap_fd_free_ns_sockets_list(&sockets_by_ns);
 	}
+	scap_fd_free_file_devs(&devs);
 	return res;
 }
 
@@ -1920,12 +1936,17 @@ int32_t scap_linux_refresh_proc_table(struct scap_platform* platform,
 		// Fall back to procfs processes lookup.
 		char procfs_dir_path[SCAP_MAX_PATH_SIZE];
 		snprintf(procfs_dir_path, sizeof(procfs_dir_path), "%s/proc", scap_get_host_root());
+		struct scap_file_devs devs = {.mountinfo_timeout_ms =
+		                                      linux_platform->m_proc_scan_mountinfo_timeout_ms};
 		res = _scap_proc_scan_proc_dir_impl(linux_platform,
 		                                    proclist,
 		                                    procfs_dir_path,
 		                                    -1,
 		                                    0,
+		                                    &devs,
 		                                    error);
+		scap_fd_warn_skipped_file_devs(linux_platform, &devs);
+		scap_fd_free_file_devs(&devs);
 		goto cleanup;
 	}
 
@@ -2093,17 +2114,20 @@ int32_t scap_linux_get_fdlist(struct scap_platform* platform,
 	char proc_dir[SCAP_MAX_PATH_SIZE];
 	snprintf(proc_dir, sizeof(proc_dir), "%s/proc/%lu/", scap_get_host_root(), tinfo->pid);
 	struct scap_ns_socket_list* sockets_by_ns = NULL;
+	struct scap_file_devs devs = {};
 	res = scap_fd_scan_fd_dir(linux_platform,
 	                          proclist,
 	                          proc_dir,
 	                          tinfo->pid,
 	                          tinfo,
 	                          &sockets_by_ns,
+	                          &devs,
 	                          NULL,
 	                          lasterr);
 	if(sockets_by_ns != NULL) {
 		scap_fd_free_ns_sockets_list(&sockets_by_ns);
 	}
+	scap_fd_free_file_devs(&devs);
 	return res;
 }
 
@@ -2149,6 +2173,7 @@ int32_t scap_linux_get_fdinfo(struct scap_platform* platform,
 		snprintf(proc_dir, sizeof(proc_dir), "%s/proc/%lu/", scap_get_host_root(), tinfo->pid);
 	}
 	struct scap_ns_socket_list* sockets_by_ns = NULL;
+	struct scap_file_devs devs = {};
 	res = scap_fd_get_fdinfo(linux_platform,
 	                         proclist,
 	                         proc_dir,
@@ -2156,10 +2181,12 @@ int32_t scap_linux_get_fdinfo(struct scap_platform* platform,
 	                         tinfo,
 	                         fd,
 	                         &sockets_by_ns,
+	                         &devs,
 	                         lasterr);
 	if(sockets_by_ns != NULL) {
 		scap_fd_free_ns_sockets_list(&sockets_by_ns);
 	}
+	scap_fd_free_file_devs(&devs);
 	return res;
 }
 

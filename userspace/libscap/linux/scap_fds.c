@@ -25,14 +25,18 @@ limitations under the License.
 #include <libscap/scap-int.h>
 #include <libscap/linux/scap_linux_int.h>
 #include <libscap/linux/scap_linux_platform.h>
+#include <libscap/clock_helpers.h>
+#include <libscap/debug_log_helpers.h>
 #include <libscap/strl.h>
 #include <libscap/strerror.h>
 #include <sys/stat.h>
+#include <sys/statfs.h>
 #include <sys/types.h>
 #include <fcntl.h>
 #include <libscap/uthash_ext.h>
 #include <libscap/compat/misc.h>
 #include <inttypes.h>
+#include <time.h>
 #include <unistd.h>
 #include <sys/param.h>
 #include <dirent.h>
@@ -49,6 +53,7 @@ limitations under the License.
 #ifdef HAVE_SYS_SYSMACROS_H
 #include <sys/sysmacros.h>
 #endif
+#include <linux/magic.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
 // #include <linux/sock_diag.h>
@@ -57,6 +62,30 @@ limitations under the License.
 #include <libscap/linux/read_helpers.h>
 
 #define SOCKET_SCAN_BUFFER_SIZE 1024 * 1024
+
+#ifndef CGROUP2_SUPER_MAGIC
+#define CGROUP2_SUPER_MAGIC 0x63677270
+#endif
+
+#ifndef MQUEUE_MAGIC
+#define MQUEUE_MAGIC 0x19800202
+#endif
+
+#ifndef NSFS_MAGIC
+#define NSFS_MAGIC 0x6e736673
+#endif
+
+#ifndef OVERLAYFS_SUPER_MAGIC
+#define OVERLAYFS_SUPER_MAGIC 0x794c7630
+#endif
+
+#ifndef PID_FS_MAGIC
+#define PID_FS_MAGIC 0x50494446
+#endif
+
+#ifndef SECRETMEM_MAGIC
+#define SECRETMEM_MAGIC 0x5345434d
+#endif
 
 void scap_fd_free_ns_sockets_list(struct scap_ns_socket_list **sockets) {
 	struct scap_ns_socket_list *fdi;
@@ -183,9 +212,42 @@ static bool parse_device_major_and_minor(char *buff, uint64_t *major, uint64_t *
 	return str_parse_u64(buff, 0, 10, minor);
 }
 
-static uint32_t scap_linux_get_device_by_mount_id_impl(struct scap_linux_platform *linux_platform,
-                                                       unsigned long requested_mount_id,
-                                                       const int fd) {
+struct scap_file_dev {
+	uint32_t mount_id;
+	uint32_t dev;  // 0 if not known
+	UT_hash_handle hh;
+};
+
+// Store the device number of a mount, unless it is already known. Return NULL if out of memory.
+static struct scap_file_dev *add_file_dev(struct scap_file_devs *devs,
+                                          const uint32_t mount_id,
+                                          const uint32_t dev) {
+	struct scap_file_dev *entry;
+	HASH_FIND_INT(devs->entries, &mount_id, entry);
+	if(entry != NULL) {
+		if(entry->dev == 0) {
+			entry->dev = dev;
+		}
+		return entry;
+	}
+
+	entry = calloc(1, sizeof(*entry));
+	if(entry == NULL) {
+		return NULL;
+	}
+	entry->mount_id = mount_id;
+	entry->dev = dev;
+	int32_t uth_status = SCAP_SUCCESS;
+	HASH_ADD_INT(devs->entries, mount_id, entry);
+	if(uth_status != SCAP_SUCCESS) {
+		free(entry);
+		return NULL;
+	}
+	return entry;
+}
+
+// Store the device number of each mount in the mountinfo file `fd`.
+static void read_mountinfo(const int fd, struct scap_file_devs *devs) {
 	char buff[4096];
 	// `bytes_in_buff` accounts for the total amount of data currently present in `buff`.
 	size_t bytes_in_buff = 0;
@@ -195,10 +257,10 @@ static uint32_t scap_linux_get_device_by_mount_id_impl(struct scap_linux_platfor
 			if(errno == EINTR) {  // Re-attempt upon signal.
 				continue;
 			}
-			return 0;
+			return;
 		}
 		if(read_bytes == 0) {
-			return 0;
+			return;
 		}
 		bytes_in_buff += read_bytes;
 
@@ -221,59 +283,27 @@ static uint32_t scap_linux_get_device_by_mount_id_impl(struct scap_linux_platfor
 				// bug: if we enter the loop, the range [line_start, buff_valid_end] contains '\n',
 				// so it's impossible to end up here.
 				ASSERT(false);
-				return 0;
+				return;
 			}
 
 			// Replace '\n' with '\0' to make string-related API work.
-			// note: the original '\n' is restored at the end of the iteration.
 			*line_end = '\0';
 
-			// Look for a line corresponding to the requested mount ID.
 			char *scan_pos = (char *)line_start;
-			uint64_t mount_id;
-			if(!str_scan_u64(&scan_pos, 0, 10, &mount_id)) {
+			uint64_t mount_id, major, minor;
+			// note: the field between the mount ID and the device is the parent ID.
+			if(!str_scan_u64(&scan_pos, 0, 10, &mount_id) ||
+			   !mem_skip_fields(&scan_pos, line_end - scan_pos, 1) ||
+			   !parse_device_major_and_minor(scan_pos, &major, &minor)) {
 				// Malformed line.
 				ASSERT(false);
-				return 0;
+				return;
 			}
 
-			if(mount_id != requested_mount_id) {
-				*line_end = '\n';
-				line_start = line_end + 1;
-				continue;
+			if(add_file_dev(devs, (uint32_t)mount_id, makedev(major, minor)) == NULL) {
+				return;
 			}
-
-			// From now on, if an error occurs we must return, as there cannot be any further line
-			// matching the same mount ID, as it is unique.
-
-			// Skip the parent ID field.
-			if(!mem_skip_fields(&scan_pos, line_end - scan_pos, 1)) {
-				// Malformed line.
-				ASSERT(false);
-				return 0;
-			}
-
-			uint64_t major, minor;
-			if(!parse_device_major_and_minor(scan_pos, &major, &minor)) {
-				// Malformed line.
-				ASSERT(false);
-				return 0;
-			}
-
-			scap_mountinfo *mountinfo = malloc(sizeof(*mountinfo));
-			if(mountinfo == NULL) {
-				return 0;
-			}
-
-			const uint32_t dev = makedev(major, minor);
-			mountinfo->mount_id = mount_id;
-			mountinfo->dev = dev;
-			int32_t uth_status = SCAP_SUCCESS;
-			HASH_ADD_INT64(linux_platform->m_dev_list, mount_id, mountinfo);
-			if(uth_status != SCAP_SUCCESS) {
-				free(mountinfo);
-			}
-			return dev;
+			line_start = line_end + 1;
 		}
 
 		// Apply shifting logic to move the truncated trailing line (if any) at the beginning of the
@@ -291,13 +321,9 @@ static uint32_t scap_linux_get_device_by_mount_id_impl(struct scap_linux_platfor
 			// It is almost impossible we filled the entire buffer with something not containing any
 			// '\n' character. We don't have much to do here: just returning.
 			ASSERT(false);
-			return 0;
+			return;
 		}
 	}
-
-	// This is unreachable!
-	ASSERT(false);
-	return 0;
 }
 
 uint32_t scap_linux_get_device_by_mount_id(struct scap_platform *platform,
@@ -322,22 +348,165 @@ uint32_t scap_linux_get_device_by_mount_id(struct scap_platform *platform,
 		return 0;
 	}
 
-	const uint32_t res =
-	        scap_linux_get_device_by_mount_id_impl(linux_platform, requested_mount_id, fd);
+	struct scap_file_devs devs = {};
+	read_mountinfo(fd, &devs);
 	close(fd);
-	return res;
+	const uint32_t mount_id = (uint32_t)requested_mount_id;
+	struct scap_file_dev *entry;
+	HASH_FIND_INT(devs.entries, &mount_id, entry);
+	const uint32_t dev = entry != NULL ? entry->dev : 0;
+	scap_fd_free_file_devs(&devs);
+	if(dev == 0) {
+		return 0;
+	}
+
+	mountinfo = malloc(sizeof(*mountinfo));
+	if(mountinfo == NULL) {
+		return dev;
+	}
+	mountinfo->mount_id = requested_mount_id;
+	mountinfo->dev = dev;
+	int32_t uth_status = SCAP_SUCCESS;
+	HASH_ADD_INT64(linux_platform->m_dev_list, mount_id, mountinfo);
+	if(uth_status != SCAP_SUCCESS) {
+		free(mountinfo);
+	}
+	return dev;
+}
+
+void scap_fd_free_file_devs(struct scap_file_devs *devs) {
+	struct scap_file_dev *entry, *tmp;
+	HASH_ITER(hh, devs->entries, entry, tmp) {
+		HASH_DEL(devs->entries, entry);
+		free(entry);
+	}
+}
+
+void scap_fd_warn_skipped_file_devs(struct scap_linux_platform const *linux_platform,
+                                    struct scap_file_devs const *devs) {
+	if(devs->skipped_files == 0) {
+		return;
+	}
+	scap_log(linux_platform,
+	         FALCOSECURITY_LOG_SEV_WARNING,
+	         "the /proc scan reached its time limit for mountinfo files (%" PRIu64
+	         " ms), so %" PRIu64
+	         " open files have no device number. To change the limit, set "
+	         "proc_scan_mountinfo_timeout_ms (0 means no limit)",
+	         devs->mountinfo_timeout_ms,
+	         devs->skipped_files);
+}
+
+// Return the device number of the filesystem that contains the open file `fname`, or 0 if only
+// mountinfo can tell it.
+//
+// `st_dev` is the device number that stat() returns for the file. The drivers report the device
+// number of the superblock instead. The two are the same on most filesystems, but a btrfs subvolume
+// or an overlayfs layer can have an `st_dev` of its own.
+static uint32_t get_file_dev_from_stat(const char *fname,
+                                       const char *procdir,
+                                       const uint64_t st_dev) {
+	struct statfs fs;
+	if(statfs(fname, &fs) != 0) {
+		return 0;
+	}
+	switch((uint32_t)fs.f_type) {
+	case OVERLAYFS_SUPER_MAGIC: {
+		// A file can have an `st_dev` that belongs to its layer, but a directory has the device
+		// number of the overlayfs. In a container, the root directory is usually on the same mount.
+		// On the host, it can be on the filesystem of the layer, so its type matters too.
+		char root[SCAP_MAX_PATH_SIZE];
+		struct stat sb;
+		snprintf(root, sizeof(root), "%sroot", procdir);
+		if(stat(root, &sb) == 0 && (uint64_t)sb.st_dev == st_dev && statfs(root, &fs) == 0 &&
+		   (uint32_t)fs.f_type == OVERLAYFS_SUPER_MAGIC) {
+			return (uint32_t)st_dev;
+		}
+		return 0;
+	}
+	// These have no block device, but `st_dev` is right. Most processes have files on some of them,
+	// and a mountinfo read for each lookup is slow.
+	case CGROUP2_SUPER_MAGIC:
+	case CGROUP_SUPER_MAGIC:
+	case DEVPTS_SUPER_MAGIC:
+	case PROC_SUPER_MAGIC:
+	case RAMFS_MAGIC:
+	case SYSFS_MAGIC:
+	case TMPFS_MAGIC:
+	// The same, but the kernel has a mount of its own for these, and no mountinfo file shows it.
+	case ANON_INODE_FS_MAGIC:
+	case MQUEUE_MAGIC:
+	case NSFS_MAGIC:
+	case PID_FS_MAGIC:
+	case SECRETMEM_MAGIC:
+		return (uint32_t)st_dev;
+	default:
+		// Without a block device, `st_dev` can belong to a part of the filesystem, for example to a
+		// btrfs subvolume.
+		return major(st_dev) != 0 ? (uint32_t)st_dev : 0;
+	}
+}
+
+// Return the device number of the filesystem that contains the open file `fname`, as the drivers
+// report it, or 0 if it is not known.
+static uint32_t get_file_dev(struct scap_file_devs *devs,
+                             const char *fname,
+                             const char *procdir,
+                             const uint32_t tid,
+                             const uint64_t st_dev,
+                             const uint32_t mount_id) {
+	if(mount_id == 0) {
+		return get_file_dev_from_stat(fname, procdir, st_dev);
+	}
+
+	struct scap_file_dev *entry;
+	HASH_FIND_INT(devs->entries, &mount_id, entry);
+	if(entry == NULL) {
+		const uint32_t dev = get_file_dev_from_stat(fname, procdir, st_dev);
+		entry = add_file_dev(devs, mount_id, dev);
+		if(entry == NULL) {
+			return dev;
+		}
+	}
+	if(entry->dev != 0) {
+		return entry->dev;
+	}
+
+	// A mountinfo file shows only the mounts that its task can see, and an open file can be on
+	// another one. A second read for the same task finds nothing new, but the file of another task
+	// can have the mount.
+	if(devs->mountinfo_tid == tid) {
+		return 0;
+	}
+	if(devs->mountinfo_timeout_ms != SCAP_PROC_SCAN_MOUNTINFO_TIMEOUT_NONE &&
+	   NS_TO_MS(devs->mountinfo_ns) >= devs->mountinfo_timeout_ms) {
+		devs->skipped_files++;
+		return 0;
+	}
+
+	devs->mountinfo_tid = tid;
+	char filename[SCAP_MAX_PATH_SIZE];
+	snprintf(filename, sizeof(filename), "%smountinfo", procdir);
+	const uint64_t start_ns = scap_get_monotonic_ts_ns();
+	const int fd = open(filename, O_RDONLY, 0);
+	if(fd >= 0) {
+		read_mountinfo(fd, devs);
+		close(fd);
+	}
+	devs->mountinfo_ns += scap_get_monotonic_ts_ns() - start_ns;
+	return entry->dev;
 }
 
 void scap_fd_flags_file(scap_fdinfo *fdi, const char *procdir) {
+	fdi->info.regularinfo.open_flags = PPM_O_NONE;
+	fdi->info.regularinfo.mount_id = 0;
+
 	char filename[SCAP_MAX_PATH_SIZE];
 	snprintf(filename, SCAP_MAX_PATH_SIZE, "%sfdinfo/%" PRId64, procdir, fdi->fd);
 	const int fd = open(filename, O_RDONLY, 0);
 	if(fd < 0) {
 		return;
 	}
-
-	fdi->info.regularinfo.mount_id = 0;
-	fdi->info.regularinfo.dev = 0;
 
 	// note: `flags` and `mnt_id` rows appears early in the file (first few lines), so reading only
 	// the first 512 bytes is sufficient to locate it reliably.
@@ -471,6 +640,8 @@ int32_t scap_fd_handle_regular_file(struct scap_proclist *proclist,
                                     scap_threadinfo *tinfo,
                                     scap_fdinfo *fdi,
                                     const char *procdir,
+                                    const uint64_t st_dev,
+                                    struct scap_file_devs *devs,
                                     char *error) {
 	char link_name[SCAP_MAX_PATH_SIZE];
 	const ssize_t bytes_read = readlink(fname, link_name, SCAP_MAX_PATH_SIZE - 1);
@@ -486,6 +657,8 @@ int32_t scap_fd_handle_regular_file(struct scap_proclist *proclist,
 			strlcpy(fdi->info.fname, link_name, sizeof(fdi->info.fname));
 		} else {
 			scap_fd_flags_file(fdi, procdir);
+			fdi->info.regularinfo.dev =
+			        get_file_dev(devs, fname, procdir, tid, st_dev, fdi->info.regularinfo.mount_id);
 			strlcpy(fdi->info.regularinfo.fname, link_name, sizeof(fdi->info.regularinfo.fname));
 		}
 		break;
@@ -1224,6 +1397,7 @@ static int32_t handle_file(struct scap_proclist *proclist,
                            struct stat const *const sb,
                            uint64_t const net_ns,
                            struct scap_ns_socket_list **sockets_by_ns,
+                           struct scap_file_devs *devs,
                            char *error) {
 	switch(sb->st_mode & S_IFMT) {
 	case S_IFIFO:
@@ -1235,11 +1409,27 @@ static int32_t handle_file(struct scap_proclist *proclist,
 	case S_IFLNK:
 		fdi->type = SCAP_FD_FILE_V2;
 		fdi->ino = sb->st_ino;
-		return scap_fd_handle_regular_file(proclist, f_name, tid, tinfo, fdi, procdir, error);
+		return scap_fd_handle_regular_file(proclist,
+		                                   f_name,
+		                                   tid,
+		                                   tinfo,
+		                                   fdi,
+		                                   procdir,
+		                                   sb->st_dev,
+		                                   devs,
+		                                   error);
 	case S_IFDIR:
 		fdi->type = SCAP_FD_DIRECTORY;
 		fdi->ino = sb->st_ino;
-		return scap_fd_handle_regular_file(proclist, f_name, tid, tinfo, fdi, procdir, error);
+		return scap_fd_handle_regular_file(proclist,
+		                                   f_name,
+		                                   tid,
+		                                   tinfo,
+		                                   fdi,
+		                                   procdir,
+		                                   sb->st_dev,
+		                                   devs,
+		                                   error);
 	case S_IFSOCK:
 		fdi->type = SCAP_FD_UNKNOWN;
 		return scap_fd_handle_socket(proclist,
@@ -1254,7 +1444,15 @@ static int32_t handle_file(struct scap_proclist *proclist,
 	default:
 		fdi->type = SCAP_FD_UNSUPPORTED;
 		fdi->ino = sb->st_ino;
-		return scap_fd_handle_regular_file(proclist, f_name, tid, tinfo, fdi, procdir, error);
+		return scap_fd_handle_regular_file(proclist,
+		                                   f_name,
+		                                   tid,
+		                                   tinfo,
+		                                   fdi,
+		                                   procdir,
+		                                   sb->st_dev,
+		                                   devs,
+		                                   error);
 	}
 }
 
@@ -1267,6 +1465,7 @@ int32_t scap_fd_scan_fd_dir(struct scap_linux_platform *linux_platform,
                             uint32_t tid,
                             scap_threadinfo *tinfo,
                             struct scap_ns_socket_list **sockets_by_ns,
+                            struct scap_file_devs *devs,
                             uint64_t *num_fds_ret,
                             char *error) {
 	DIR *dir_p;
@@ -1325,6 +1524,7 @@ int32_t scap_fd_scan_fd_dir(struct scap_linux_platform *linux_platform,
 		               &sb,
 		               net_ns,
 		               sockets_by_ns,
+		               devs,
 		               error) != SCAP_SUCCESS) {
 			break;
 		}
@@ -1347,6 +1547,7 @@ int32_t scap_fd_get_fdinfo(struct scap_linux_platform const *const linux_platfor
                            scap_threadinfo *tinfo,
                            int const fd,
                            struct scap_ns_socket_list **sockets_by_ns,
+                           struct scap_file_devs *devs,
                            char *error) {
 	if(!tinfo) {
 		return scap_errprintf(error, 0, "tinfo must be non-NULL");
@@ -1389,5 +1590,6 @@ int32_t scap_fd_get_fdinfo(struct scap_linux_platform const *const linux_platfor
 	                   &sb,
 	                   net_ns,
 	                   sockets_by_ns,
+	                   devs,
 	                   error);
 }

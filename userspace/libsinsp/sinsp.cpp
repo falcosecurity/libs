@@ -247,6 +247,7 @@ sinsp::sinsp(bool with_metrics):
 
 	m_proc_scan_timeout_ms = SCAP_PROC_SCAN_TIMEOUT_NONE;
 	m_proc_scan_log_interval_ms = SCAP_PROC_SCAN_LOG_NONE;
+	m_proc_scan_mountinfo_timeout_ms = DEFAULT_PROC_SCAN_MOUNTINFO_TIMEOUT_MS;
 
 	m_replay_scap_evt = nullptr;
 
@@ -477,6 +478,7 @@ void sinsp::open_common(scap_open_args* oargs,
 	oargs->log_fn = &sinsp_scap_log_fn;
 	oargs->proc_scan_timeout_ms = m_proc_scan_timeout_ms;
 	oargs->proc_scan_log_interval_ms = m_proc_scan_log_interval_ms;
+	oargs->proc_scan_mountinfo_timeout_ms = m_proc_scan_mountinfo_timeout_ms;
 
 	m_h = scap_alloc();
 	if(m_h == nullptr) {
@@ -2051,6 +2053,10 @@ void sinsp::set_proc_scan_timeout_ms(uint64_t val) {
 
 void sinsp::set_proc_scan_log_interval_ms(uint64_t val) {
 	m_proc_scan_log_interval_ms = val;
+}
+
+void sinsp::set_proc_scan_mountinfo_timeout_ms(uint64_t val) {
+	m_proc_scan_mountinfo_timeout_ms = val;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

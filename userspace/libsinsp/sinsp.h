@@ -379,6 +379,15 @@ public:
 	void set_proc_scan_log_interval_ms(uint64_t val);
 
 	/*!
+	 * \brief sets the total time that one scan of /proc can spend on mountinfo files. A read can
+	 *        take hundreds of milliseconds on a host with many mounts. After this time, the scan
+	 *        continues, but the files that need a mountinfo file get no device number.
+	 *        The default is DEFAULT_PROC_SCAN_MOUNTINFO_TIMEOUT_MS. The value
+	 *        SCAP_PROC_SCAN_MOUNTINFO_TIMEOUT_NONE means no limit.
+	 */
+	void set_proc_scan_mountinfo_timeout_ms(uint64_t val);
+
+	/*!
 	  \brief Returns a new instance of a filtercheck supporting fields for
 	  a generic event source (e.g. evt.num, evt.time, evt.pluginname...)
 	*/
@@ -1067,6 +1076,7 @@ public:
 	//
 	uint64_t m_proc_scan_timeout_ms;
 	uint64_t m_proc_scan_log_interval_ms;
+	uint64_t m_proc_scan_mountinfo_timeout_ms;
 
 	libsinsp::sinsp_suppress m_suppress;
 

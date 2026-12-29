@@ -34,6 +34,11 @@ limitations under the License.
 #define CLONE_STALE_TIME_NS 2 * SECOND_TO_NS
 
 //
+// The total time that one scan of /proc can spend on mountinfo files
+//
+#define DEFAULT_PROC_SCAN_MOUNTINFO_TIMEOUT_MS 1000
+
+//
 // Port range to enable larger snaplen on
 //
 #define DEFAULT_INCREASE_SNAPLEN_PORT_RANGE {0, 0}

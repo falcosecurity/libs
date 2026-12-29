@@ -120,6 +120,12 @@ struct scap_vtable;
 //
 #define SCAP_PROC_SCAN_LOG_NONE 0
 
+//
+// Value for proc_scan_mountinfo_timeout_ms field in scap_open_args, to specify
+// that the time for mountinfo files has no limit
+//
+#define SCAP_PROC_SCAN_MOUNTINFO_TIMEOUT_NONE 0
+
 /*!
   \brief Statistics about an in progress capture
 */
