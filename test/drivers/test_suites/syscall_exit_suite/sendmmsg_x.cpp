@@ -412,6 +412,8 @@ TEST(SyscallExit, sendmmsgX_ipv4_udp_message_no_snaplen) {
 	/*=============================== ASSERT PARAMETERS  ===========================*/
 
 	evt_test->assert_num_params_pushed(5);
+
+	evt_test->assert_event_absence();
 }
 
 TEST(SyscallExit, sendmmsgX_ipv4_udp_truncated) {
@@ -579,6 +581,56 @@ TEST(SyscallExit, sendmmsgX_ipv6_udp_truncated) {
 	evt_test->assert_num_params_pushed(5);
 }
 
+TEST(SyscallExit, sendmmsgX_no_messages) {
+	auto evt_test = get_syscall_event_test(__NR_sendmmsg, EXIT_EVENT);
+
+	evt_test->enable_capture();
+
+	/*=============================== TRIGGER SYSCALL ===========================*/
+
+	int32_t socket_fd = syscall(__NR_socket, AF_INET, SOCK_DGRAM, 0);
+	assert_syscall_state(SYSCALL_SUCCESS, "socket", socket_fd, NOT_EQUAL, -1);
+
+	struct mmsghdr msg = {};
+	uint32_t vlen = 0;
+	int flags = 0;
+	assert_syscall_state(SYSCALL_SUCCESS,
+	                     "sendmmsg",
+	                     syscall(__NR_sendmmsg, socket_fd, &msg, vlen, flags),
+	                     EQUAL,
+	                     0);
+
+	syscall(__NR_close, socket_fd);
+
+	/*=============================== TRIGGER SYSCALL ===========================*/
+
+	evt_test->disable_capture();
+
+	evt_test->assert_event_presence();
+
+	if(HasFatalFailure()) {
+		return;
+	}
+
+	evt_test->parse_event();
+
+	evt_test->assert_header();
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	/* Parameter 1: res (type: PT_ERRNO) */
+	evt_test->assert_numeric_param(1, (int64_t)0);
+
+	/* Parameter 2: fd (type: PT_FD) */
+	evt_test->assert_numeric_param(2, (int64_t)socket_fd);
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	evt_test->assert_num_params_pushed(5);
+
+	evt_test->assert_event_absence();
+}
+
 #endif
 
 TEST(SyscallExit, sendmmsgX_fail) {
@@ -640,6 +692,8 @@ TEST(SyscallExit, sendmmsgX_fail) {
 	/*=============================== ASSERT PARAMETERS  ===========================*/
 
 	evt_test->assert_num_params_pushed(5);
+
+	evt_test->assert_event_absence();
 }
 
 TEST(SyscallExit, sendmmsgX_null_iovec) {
@@ -845,6 +899,8 @@ TEST(SyscallExit, sendmmsg_multiple_messages_ipv4) {
 
 		evt_test->assert_num_params_pushed(5);
 	}
+
+	evt_test->assert_event_absence();
 }
 
 TEST(SyscallExit, sendmmsg_multiple_messages_ipv6) {
@@ -941,5 +997,7 @@ TEST(SyscallExit, sendmmsg_multiple_messages_ipv6) {
 
 		evt_test->assert_num_params_pushed(5);
 	}
+
+	evt_test->assert_event_absence();
 }
 #endif

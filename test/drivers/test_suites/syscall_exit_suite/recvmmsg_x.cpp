@@ -527,6 +527,8 @@ TEST(SyscallExit, recvmmsgX_ipv4_udp_no_snaplen) {
 	/*=============================== ASSERT PARAMETERS  ===========================*/
 
 	evt_test->assert_num_params_pushed(6);
+
+	evt_test->assert_event_absence();
 }
 
 TEST(SyscallExit, recvmmsgX_ipv4_udp_truncated) {
@@ -1135,6 +1137,58 @@ TEST(SyscallExit, recvmmsgX_ipv4_tcp_multiple_messages) {
 		evt_test->assert_num_params_pushed(6);
 		/*=============================== ASSERT PARAMETERS  ===========================*/
 	}
+
+	evt_test->assert_event_absence();
+}
+
+TEST(SyscallExit, recvmmsgX_no_messages) {
+	auto evt_test = get_syscall_event_test(__NR_recvmmsg, EXIT_EVENT);
+
+	evt_test->enable_capture();
+
+	/*=============================== TRIGGER SYSCALL ===========================*/
+
+	int32_t socket_fd = syscall(__NR_socket, AF_INET, SOCK_DGRAM, 0);
+	assert_syscall_state(SYSCALL_SUCCESS, "socket", socket_fd, NOT_EQUAL, -1);
+
+	struct mmsghdr msg = {};
+	uint32_t vlen = 0;
+	int flags = 0;
+	assert_syscall_state(SYSCALL_SUCCESS,
+	                     "recvmmsg",
+	                     syscall(__NR_recvmmsg, socket_fd, &msg, vlen, flags, NULL),
+	                     EQUAL,
+	                     0);
+
+	syscall(__NR_close, socket_fd);
+
+	/*=============================== TRIGGER SYSCALL ===========================*/
+
+	evt_test->disable_capture();
+
+	evt_test->assert_event_presence();
+
+	if(HasFatalFailure()) {
+		return;
+	}
+
+	evt_test->parse_event();
+
+	evt_test->assert_header();
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	/* Parameter 1: res (type: PT_ERRNO) */
+	evt_test->assert_numeric_param(1, (int64_t)0);
+
+	/* Parameter 2: fd (type: PT_FD) */
+	evt_test->assert_numeric_param(2, (int64_t)socket_fd);
+
+	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	evt_test->assert_num_params_pushed(6);
+
+	evt_test->assert_event_absence();
 }
 
 #endif
@@ -1189,6 +1243,8 @@ TEST(SyscallExit, recvmmsgX_fail) {
 	evt_test->assert_empty_param(6);
 
 	/*=============================== ASSERT PARAMETERS  ===========================*/
+
+	evt_test->assert_event_absence();
 }
 
 TEST(SyscallExit, recvmmsgX_ancillary_data) {
