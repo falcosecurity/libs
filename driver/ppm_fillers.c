@@ -2581,7 +2581,6 @@ int f_sys_sendmmsg_x(struct event_filler_arguments *args) {
 	struct mmsghdr *mmh_ptr;
 
 	retval = syscall_get_return_value(current, args->regs);
-	args->mmsg.count = retval;
 
 	// Get fd, needed on all branches
 	syscall_get_arguments_deprecated(args, 0, 1, &val);
@@ -2933,7 +2932,6 @@ int f_sys_recvmmsg_x(struct event_filler_arguments *args) {
 	int err = 0;
 
 	retval = (int64_t)syscall_get_return_value(current, args->regs);
-	args->mmsg.count = retval;
 
 	// Get fd, needed on all branches
 	syscall_get_arguments_deprecated(args, 0, 1, &val);

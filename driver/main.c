@@ -35,6 +35,7 @@ or GPL2.txt for full copies of the license.
 #include <linux/vmalloc.h>
 #include <linux/wait.h>
 #include <linux/tracepoint.h>
+#include <linux/uio.h>
 #include <linux/cpu.h>
 #include <linux/jiffies.h>
 #include <linux/fdtable.h>
@@ -91,7 +92,6 @@ struct event_data_t {
 			long id;
 			struct {
 				long index;
-				long count;
 			} mmsg;
 		} syscall_data;
 
@@ -1878,12 +1878,6 @@ static int record_event_consumer(struct ppm_consumer_t *consumer,
 				ASSERT(0);
 			}
 		}
-
-		if(event_datap->category == PPMC_SYSCALL &&
-		   (event_type == PPME_SOCKET_SENDMMSG_X || event_type == PPME_SOCKET_RECVMMSG_X)) {
-			// Communicate the number of total messages to the caller
-			event_datap->event_info.syscall_data.mmsg.count = args.mmsg.count;
-		}
 	}
 
 	if(likely(!drop)) {
@@ -2221,23 +2215,19 @@ TRACEPOINT_PROBE(syscall_exit_probe, struct pt_regs *regs, long ret) {
 
 	if(event_pair->exit_event_type == PPME_SOCKET_SENDMMSG_X ||
 	   event_pair->exit_event_type == PPME_SOCKET_RECVMMSG_X) {
-		int i;
+		long i = 0;
 
-		// We don't know how many messages the syscall actually handled until
-		// we call the filler the first time, so we set it to the max for the
-		// first call.
-		//
-		// If the syscall failed, the count value will be negative, so we
-		// immediately exit after sending a failure event.
-		event_data.event_info.syscall_data.mmsg.count = 1024;
-
-		for(i = 0; i < event_data.event_info.syscall_data.mmsg.count; i++) {
+		// Send one event per message, or a single one if the syscall failed or handled no messages.
+		// The kernel limits only `sendmmsg` to UIO_MAXIOV messages. Apply the same limit to
+		// `recvmmsg`, to not stay in this probe for too long.
+		do {
 			event_data.event_info.syscall_data.mmsg.index = i;
 			record_event_all_consumers(event_pair->exit_event_type,
 			                           event_pair->flags,
 			                           &event_data,
 			                           KMOD_PROG_SYS_EXIT);
-		}
+		} while(++i < ret && i < UIO_MAXIOV);
+		return;
 	}
 
 	if(event_pair->flags & UF_USED)

@@ -69,7 +69,6 @@ struct event_filler_arguments {
 	struct fault_data_t fault_data; /* For page faults */
 	struct {
 		long index;
-		long count;
 	} mmsg;
 };
 
