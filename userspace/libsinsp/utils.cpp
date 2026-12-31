@@ -818,78 +818,44 @@ bool sinsp_utils::glob_match(const char* pattern,
 #endif
 }
 
-static int32_t gmt2local(time_t t) {
-	int dt, dir;
-	struct tm *gmt, *tmp_gmt, *loc;
-	struct tm sgmt;
-
-	if(t == 0) {
-		t = time(NULL);
-	}
-
-	gmt = &sgmt;
-	tmp_gmt = gmtime(&t);
-	if(tmp_gmt == NULL) {
-		throw sinsp_exception("cannot get gmtime");
-	}
-	*gmt = *tmp_gmt;
-	loc = localtime(&t);
-	if(loc == NULL) {
+void sinsp_utils::ts_to_string(uint64_t ts, std::string* res, bool date, bool ns) {
+	const time_t sec = ts / ONE_SECOND_IN_NS;
+	const uint64_t nsec = ts % ONE_SECOND_IN_NS;
+	struct tm local_time;
+#ifdef _WIN32
+	if(localtime_s(&local_time, &sec) != 0) {
+#else
+	if(localtime_r(&sec, &local_time) == nullptr) {
+#endif
 		throw sinsp_exception("cannot get localtime");
 	}
 
-	dt = (loc->tm_hour - gmt->tm_hour) * 60 * 60 + (loc->tm_min - gmt->tm_min) * 60;
-
-	dir = loc->tm_year - gmt->tm_year;
-	if(dir == 0) {
-		dir = loc->tm_yday - gmt->tm_yday;
-	}
-
-	dt += dir * 24 * 60 * 60;
-
-	return dt;
-}
-
-void sinsp_utils::ts_to_string(uint64_t ts, std::string* res, bool date, bool ns) {
-	struct tm* tm;
-	time_t Time;
-	uint64_t sec = ts / ONE_SECOND_IN_NS;
-	uint64_t nsec = ts % ONE_SECOND_IN_NS;
-	int32_t thiszone = gmt2local(0);
-	int32_t s = (sec + thiszone) % 86400;
 	int32_t bufsize = 0;
 	char buf[256];
-
 	if(date) {
-		Time = (sec + thiszone) - s;
-		tm = gmtime(&Time);
-		if(!tm) {
-			bufsize = snprintf(buf, sizeof(buf), "<date error> ");
-		} else {
-			bufsize = snprintf(buf,
-			                   sizeof(buf),
-			                   "%04d-%02d-%02d ",
-			                   tm->tm_year + 1900,
-			                   tm->tm_mon + 1,
-			                   tm->tm_mday);
-		}
+		bufsize = snprintf(buf,
+		                   sizeof(buf),
+		                   "%04d-%02d-%02d ",
+		                   local_time.tm_year + 1900,
+		                   local_time.tm_mon + 1,
+		                   local_time.tm_mday);
 	}
 
 	if(ns) {
 		snprintf(buf + bufsize,
 		         sizeof(buf) - bufsize,
 		         "%02d:%02d:%02d.%09u",
-		         s / 3600,
-		         (s % 3600) / 60,
-		         s % 60,
+		         local_time.tm_hour,
+		         local_time.tm_min,
+		         local_time.tm_sec,
 		         (unsigned)nsec);
 	} else {
 		snprintf(buf + bufsize,
 		         sizeof(buf) - bufsize,
 		         "%02d:%02d:%02d",
-		         s / 3600,
-		         (s % 3600) / 60,
-		         s % 60);
+		         local_time.tm_hour,
+		         local_time.tm_min,
+		         local_time.tm_sec);
 	}
 
 	*res = buf;
