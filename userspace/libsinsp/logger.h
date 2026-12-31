@@ -25,6 +25,12 @@ limitations under the License.
 #include <atomic>
 #include <string>
 
+#if defined(__GNUC__)
+#define SINSP_PRINTF_FORMAT(fmt_idx, args_idx) __attribute__((format(printf, fmt_idx, args_idx)))
+#else
+#define SINSP_PRINTF_FORMAT(fmt_idx, args_idx)
+#endif
+
 /**
  * Component logging API.  This API exposes the ability to log to a
  * variety of log sinks.  sinsp_logger will use only one enabled log* sink;
@@ -131,7 +137,7 @@ public:
 	 * Write the given printf-style log message of the given severity
 	 * with the given format to the configured log sink.
 	 */
-	void format(severity sev, const char* fmt, ...);
+	void format(severity sev, const char* fmt, ...) SINSP_PRINTF_FORMAT(3, 4);
 
 	/**
 	 * Write the given printf-style log message of the given severity
@@ -140,13 +146,13 @@ public:
 	 * @returns a pointer to static thread-local storage containing the
 	 *          formatted log message.
 	 */
-	const char* format_and_return(severity sev, const char* fmt, ...);
+	const char* format_and_return(severity sev, const char* fmt, ...) SINSP_PRINTF_FORMAT(3, 4);
 
 	/**
 	 * Write the given printf-style log message of SEV_INFO severity
 	 * with the given format to the configured log sink.
 	 */
-	void format(const char* fmt, ...);
+	void format(const char* fmt, ...) SINSP_PRINTF_FORMAT(2, 3);
 
 	/** Sets `sev` to the decoded severity or SEV_MAX+1 for errors.
 	 *  Returns the length of the severity string on success
