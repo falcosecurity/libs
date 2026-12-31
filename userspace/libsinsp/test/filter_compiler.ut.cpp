@@ -423,9 +423,9 @@ TEST(sinsp_filter_compiler, str_escape) {
 	test_filter_run(true, "c.doublequote = 'hello \"quoted\"'");
 	test_filter_run(true, "c.doublequote = \"hello \\\"quoted\\\"\"");
 
-	test_filter_run(false, "c.singlequote = 'hello \\\\'quoted\\\\''");
+	test_filter_run(false, "c.singlequote = 'hello \\\\\\'quoted\\\\\\''");
 	test_filter_run(false, "c.singlequote = \"hello ''quoted''\"");
-	test_filter_run(false, "c.doublequote = \"hello \\\\\"quoted\\\\\"\"");
+	test_filter_run(false, "c.doublequote = \"hello \\\\\\\"quoted\\\\\\\"\"");
 	test_filter_run(false, "c.doublequote = 'hello \"\"quoted\"\"'");
 }
 

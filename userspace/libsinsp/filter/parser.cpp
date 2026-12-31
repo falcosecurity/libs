@@ -719,20 +719,23 @@ inline bool parser::lex_num() {
 
 inline bool parser::lex_quoted_str() {
 	if(*cursor() == '\'' || *cursor() == '\"') {
-		char prev = '\\';
+		// The opening delimiter is consumed as content, so it must not close the string.
+		bool escaped = true;
 		char delimiter = *cursor();
 		ast::pos_info pos = m_pos;
 		m_last_token = "";
 		while(*cursor() != '\0') {
-			if(*cursor() == delimiter && prev != '\\') {
-				update_pos(*cursor(), m_pos);
+			const char c = *cursor();
+			if(c == delimiter && !escaped) {
+				update_pos(c, m_pos);
 				m_last_token += delimiter;
 				m_last_token = unescape_str(m_last_token);
 				return true;
 			}
-			prev = *cursor();
-			m_last_token += prev;
-			update_pos(*cursor(), m_pos);
+			// A backslash escapes the next char only if it is not itself escaped.
+			escaped = !escaped && c == '\\';
+			m_last_token += c;
+			update_pos(c, m_pos);
 		}
 		m_pos = pos;
 	}
