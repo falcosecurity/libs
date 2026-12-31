@@ -44,6 +44,8 @@ static inline pid_t compat_gettid(void) {
 #include <state.h>
 #include <bpf/libbpf.h>
 #include <netinet/in.h>
+#include <inttypes.h>
+#include <stdio.h>
 
 #ifdef BPF_ITERATOR_SUPPORT
 
@@ -475,6 +477,10 @@ static void fdinfo_from_task_file_pipe_evt(scap_fdinfo *fdinfo,
 	i64_from_i32_param(&fdinfo->fd, &evt_params[0]);  // fd
 	COPY_PARAM(fdinfo->ino, &evt_params[2]);          // ino_num
 	path_from_fspath_param(fdinfo->info.fname, sizeof(fdinfo->info.fname), &evt_params[1]);  // path
+	// Unnamed pipes have an empty dentry name: use the name procfs shows for them.
+	if(fdinfo->info.fname[0] == '\0') {
+		snprintf(fdinfo->info.fname, sizeof(fdinfo->info.fname), "pipe:[%" PRIu64 "]", fdinfo->ino);
+	}
 }
 
 static void fdinfo_from_task_file_directory_evt(scap_fdinfo *fdinfo,
