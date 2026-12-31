@@ -121,16 +121,6 @@ TEST(mpsc_priority_queue, multi_concurrent_producers) {
 
 	// wait for producers to stop, otherwise we cannot guarantee that all elements have been pushed
 	// and we might not be able to receive all elements in order
-	bool all_joinable = false;
-	while(!all_joinable) {
-		all_joinable = true;
-		for(int j = 0; j < num_producers; j++) {
-			if(!producers[j].joinable()) {
-				all_joinable = false;
-				break;
-			}
-		}
-	}
 	for(int j = 0; j < num_producers; j++) {
 		producers[j].join();
 	}
