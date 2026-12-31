@@ -233,6 +233,8 @@ public:
 	/*!
 	 * \brief (Un)Set the drop failed feature of the drivers.
 	    When enabled, drivers will stop sending failed syscalls (exit) events.
+	    The value is stored and applied every time the inspector is opened,
+	    so it can also be called before the inspector is opened.
 
 	 * @param dropfailed whether to enable the feature
 	 */
@@ -961,6 +963,11 @@ public:
 	// Saved snaplen
 	//
 	uint32_t m_snaplen;
+
+	//
+	// Saved drop failed
+	//
+	bool m_dropfailed;
 
 	//
 	// Saved increased capture range
