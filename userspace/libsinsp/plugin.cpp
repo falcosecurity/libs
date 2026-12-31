@@ -1190,7 +1190,7 @@ ss_plugin_rc sinsp_plugin::handle_plugin_async_event(ss_plugin_owner_t* o,
 		return SS_PLUGIN_FAILURE;
 	} catch(...) {
 		if(err) {
-			strlcpy(err, "unknwon error in pushing async event", PLUGIN_MAX_ERRLEN);
+			strlcpy(err, "unknown error in pushing async event", PLUGIN_MAX_ERRLEN);
 		}
 		return SS_PLUGIN_FAILURE;
 	}
@@ -1314,7 +1314,7 @@ bool sinsp_plugin::dump_state(sinsp_dumper& dumper) {
 			return SS_PLUGIN_FAILURE;
 		} catch(...) {
 			if(err) {
-				strlcpy(err, "unknwon error in dumping async event", PLUGIN_MAX_ERRLEN);
+				strlcpy(err, "unknown error in dumping async event", PLUGIN_MAX_ERRLEN);
 			}
 			return SS_PLUGIN_FAILURE;
 		}

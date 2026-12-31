@@ -59,7 +59,7 @@ public:
 			return;
 		}
 		if(m_dynamic_fields && m_dynamic_fields.use_count() > 1) {
-			throw sinsp_exception("dynamic struct defintions set twice");
+			throw sinsp_exception("dynamic struct definitions set twice");
 		}
 		if(!defs) {
 			throw sinsp_exception("dynamic struct constructed with null field definitions");
