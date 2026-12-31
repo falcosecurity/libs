@@ -49,6 +49,7 @@ limitations under the License.
 #include <cstring>
 #include <string>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -367,9 +368,12 @@ static void BM_after_chain(benchmark::State& state) {
 		return true;
 	};
 	uint64_t ops = 0;
+	std::vector<uint8_t> event;
+	std::optional<tree> input;
 	for(auto _ : state) {
 		state.PauseTiming();
-		tree t;
+		// Destroy the previous tree while timing is paused, before reusing its event buffer.
+		auto& t = input.emplace();
 		sinsp_threadinfo* leaf;
 		if(fork_exit) {
 			leaf = fork_exit_chain(t, dead, kernel_reaper);
@@ -379,7 +383,7 @@ static void BM_after_chain(benchmark::State& state) {
 		}
 		const int64_t tid = leaf->m_tid;
 		const int64_t ptid = leaf->get_ptid();
-		auto event = execve ? execve_event(tid, ptid) : clone_event(tid, ptid, 100000);
+		event = execve ? execve_event(tid, ptid) : clone_event(tid, ptid, 100000);
 		t.feed(event);
 		sinsp_evt* evt = nullptr;
 		state.ResumeTiming();

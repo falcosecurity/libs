@@ -148,7 +148,7 @@ TEST_F(sinsp_formatter_test, json_utf8_strings) {
 		// Formatting JSON must not alter normal output or the inspector's argument bytes.
 		ASSERT_TRUE(formatter.tostring_withformat(evt, output, sinsp_evt_formatter::OF_NORMAL));
 		EXPECT_EQ(output, test.input);
-		EXPECT_EQ(tinfo->m_args, args);
+		EXPECT_EQ(tinfo->args(), args);
 	}
 }
 
@@ -176,7 +176,7 @@ TEST_F(sinsp_formatter_test, json_utf8_string_list) {
 	EXPECT_EQ(json[field][1].asString(), "a\xef\xbf\xbdz");
 	EXPECT_EQ(json[field][2].asString(), "o");
 	EXPECT_EQ(json[field][3].asString(), "caf\xc3\xa9\n");
-	EXPECT_EQ(tinfo->m_args, args);
+	EXPECT_EQ(tinfo->args(), args);
 }
 
 TEST_F(sinsp_formatter_test, json_utf8_preserves_value_types) {

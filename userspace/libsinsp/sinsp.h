@@ -917,6 +917,7 @@ private:
 	std::shared_ptr<sinsp_thread_pool> m_thread_pool;
 
 	bool m_is_full_procfs_scan_in_progress = false;
+	std::unique_ptr<sinsp_threadinfo::procfs_metadata_cache> m_startup_metadata_cache;
 
 	//
 	// The ID of the plugin to use as event input, or zero

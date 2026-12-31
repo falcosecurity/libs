@@ -1144,8 +1144,9 @@ uint8_t* sinsp_filter_check_thread::extract_single(sinsp_evt* evt, uint32_t* len
 		m_tstr.clear();
 
 		if(m_argid >= 0) {
-			if(static_cast<uint32_t>(m_argid) < (uint32_t)tinfo->m_args.size()) {
-				m_tstr = tinfo->m_args[m_argid];
+			const auto& args = tinfo->args();
+			if(static_cast<uint32_t>(m_argid) < (uint32_t)args.size()) {
+				m_tstr = args[m_argid];
 			}
 		} else {
 			sinsp_threadinfo::populate_args(m_tstr, tinfo);
@@ -1245,11 +1246,12 @@ uint8_t* sinsp_filter_check_thread::extract_single(sinsp_evt* evt, uint32_t* len
 	case TYPE_EXELINE: {
 		m_tstr = tinfo->get_exe() + " ";
 
+		const auto& args = tinfo->args();
 		uint32_t j;
-		uint32_t nargs = (uint32_t)tinfo->m_args.size();
+		uint32_t nargs = (uint32_t)args.size();
 
 		for(j = 0; j < nargs; j++) {
-			m_tstr += tinfo->m_args[j];
+			m_tstr += args[j];
 			if(j < nargs - 1) {
 				m_tstr += ' ';
 			}
@@ -1573,7 +1575,7 @@ uint8_t* sinsp_filter_check_thread::extract_single(sinsp_evt* evt, uint32_t* len
 		return extract_single_val(m_val.u64, len);
 	case TYPE_CGROUPS: {
 		m_tstr.clear();
-		auto cgroups = tinfo->cgroups();
+		const auto& cgroups = tinfo->cgroups_view();
 
 		uint32_t j;
 		uint32_t nargs = (uint32_t)cgroups.size();
@@ -1652,16 +1654,13 @@ uint8_t* sinsp_filter_check_thread::extract_single(sinsp_evt* evt, uint32_t* len
 		m_tstr = sinsp_utils::caps_to_string(tinfo->m_cap_effective);
 		return extract_single_string(m_tstr, len);
 	case TYPE_CMDNARGS: {
-		m_val.u64 = (uint32_t)tinfo->m_args.size();
+		m_val.u64 = (uint32_t)tinfo->args().size();
 		return extract_single_val(m_val.u64, len);
 	}
 	case TYPE_CMDLENARGS: {
 		m_val.u64 = 0;
-		uint32_t j;
-		uint32_t nargs = (uint32_t)tinfo->m_args.size();
-
-		for(j = 0; j < nargs; j++) {
-			m_val.u64 += tinfo->m_args[j].length();
+		for(const auto& arg : tinfo->args()) {
+			m_val.u64 += arg.length();
 		}
 		return extract_single_val(m_val.u64, len);
 	}
