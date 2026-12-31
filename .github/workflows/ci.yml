@@ -35,6 +35,9 @@ jobs:
             cmake_opts: -DUSE_ASAN=On -DUSE_UBSAN=On -DUSE_BUNDLED_DEPS=False
           - name: zig
             cmake_opts: -DUSE_BUNDLED_DEPS=True
+          - arch: amd64
+            name: bundled_deps_debug
+            cmake_opts: -DBUILD_WARNINGS_AS_ERRORS=On -DUSE_BUNDLED_DEPS=True -DCMAKE_BUILD_TYPE=Debug
     container:
       image: debian:buster
     steps:
