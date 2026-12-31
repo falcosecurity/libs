@@ -1584,7 +1584,9 @@ typedef enum {
 	PPME_SYSCALL_CLOSE_RANGE_X = 451,
 	PPME_SYSCALL_KEYCTL_E = 452,
 	PPME_SYSCALL_KEYCTL_X = 453,
-	PPM_EVENT_MAX = 454
+	PPME_SYSCALL_FCHMODAT2_E = 454,
+	PPME_SYSCALL_FCHMODAT2_X = 455,
+	PPM_EVENT_MAX = 456
 } ppm_event_code;
 /*@}*/
 
@@ -2358,6 +2360,7 @@ extern const struct ppm_name_value mlock2_flags[];
 extern const struct ppm_name_value fsconfig_cmds[];
 extern const struct ppm_name_value epoll_create1_flags[];
 extern const struct ppm_name_value fchownat_flags[];
+extern const struct ppm_name_value fchmodat2_flags[];
 extern const struct ppm_name_value prctl_options[];
 extern const struct ppm_name_value keyctl_operations[];
 extern const struct ppm_name_value memfd_create_flags[];

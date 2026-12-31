@@ -546,6 +546,12 @@ const struct ppm_name_value fchownat_flags[] = {
         {0, 0},
 };
 
+const struct ppm_name_value fchmodat2_flags[] = {
+        {"AT_SYMLINK_NOFOLLOW", PPM_AT_SYMLINK_NOFOLLOW},
+        {"AT_EMPTY_PATH", PPM_AT_EMPTY_PATH},
+        {0, 0},
+};
+
 const struct ppm_name_value renameat2_flags[] = {
         {"RENAME_NOREPLACE", PPM_RENAME_NOREPLACE},
         {"RENAME_EXCHANGE", PPM_RENAME_EXCHANGE},
