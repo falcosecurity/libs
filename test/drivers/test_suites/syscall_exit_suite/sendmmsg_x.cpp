@@ -470,6 +470,99 @@ TEST(SyscallExit, sendmmsgX_ipv4_udp_truncated) {
 	evt_test->assert_num_params_pushed(5);
 }
 
+TEST(SyscallExit, sendmmsgX_ipv4_udp_large_iovecs_truncated) {
+	/* Without truncation, the largest UDP payload makes the event exceed the 64 KB event limit. */
+	constexpr size_t max_udp_payload_len = 65507;
+	std::string single(max_udp_payload_len, 'S');
+	std::string first(30, 'A');
+	std::string second(100, 'B');
+	std::string third(60000, 'C');
+
+	std::vector<std::vector<struct iovec>> messages = {{{single.data(), single.size()}},
+	                                                   {{first.data(), first.size()},
+	                                                    {second.data(), second.size()},
+	                                                    {third.data(), third.size()}}};
+	const std::vector<std::string> payloads = {single, first + second + third};
+
+	for(size_t i = 0; i < messages.size(); i++) {
+		SCOPED_TRACE("message " + std::to_string(i));
+		auto evt_test = get_syscall_event_test(__NR_sendmmsg, EXIT_EVENT);
+
+		evt_test->enable_capture();
+
+		/*=============================== TRIGGER SYSCALL  ===========================*/
+
+		int32_t client_socket_fd = 0;
+		int32_t server_socket_fd = 0;
+		sockaddr_in client_addr = {};
+		sockaddr_in server_addr = {};
+		evt_test->connect_ipv4_udp_client_to_server(&client_socket_fd,
+		                                            &client_addr,
+		                                            &server_socket_fd,
+		                                            &server_addr);
+
+		struct mmsghdr msg = {};
+		msg.msg_hdr.msg_name = (sockaddr*)&server_addr;
+		msg.msg_hdr.msg_namelen = sizeof(server_addr);
+		msg.msg_hdr.msg_iov = messages[i].data();
+		msg.msg_hdr.msg_iovlen = messages[i].size();
+
+		uint32_t vlen = 1;
+		int flags = 0;
+		assert_syscall_state(SYSCALL_SUCCESS,
+		                     "sendmmsg (client)",
+		                     syscall(__NR_sendmmsg, client_socket_fd, &msg, vlen, flags),
+		                     EQUAL,
+		                     vlen);
+
+		/* Cleaning phase */
+		syscall(__NR_shutdown, server_socket_fd, 2);
+		syscall(__NR_shutdown, client_socket_fd, 2);
+		syscall(__NR_close, server_socket_fd);
+		syscall(__NR_close, client_socket_fd);
+
+		/*=============================== TRIGGER SYSCALL  ===========================*/
+
+		evt_test->disable_capture();
+
+		evt_test->assert_event_presence();
+
+		if(HasFatalFailure()) {
+			return;
+		}
+
+		evt_test->parse_event();
+
+		evt_test->assert_header();
+
+		/*=============================== ASSERT PARAMETERS  ===========================*/
+
+		/* Parameter 1: res (type: PT_ERRNO) */
+		evt_test->assert_numeric_param(1, (int64_t)payloads[i].size());
+
+		/* Parameter 2: fd (type: PT_FD) */
+		evt_test->assert_numeric_param(2, (int64_t)client_socket_fd);
+
+		/* Parameter 3: size (type: PT_UINT32) */
+		evt_test->assert_numeric_param(3, (uint32_t)payloads[i].size());
+
+		/* Parameter 4: data (type: PT_BYTEBUF) */
+		evt_test->assert_bytebuf_param(4, payloads[i].data(), DEFAULT_SNAPLEN);
+
+		/* Parameter 5: tuple (type: PT_SOCKTUPLE) */
+		evt_test->assert_tuple_inet_param(5,
+		                                  PPM_AF_INET,
+		                                  IPV4_CLIENT,
+		                                  IPV4_SERVER,
+		                                  IPV4_PORT_CLIENT_STRING,
+		                                  IPV4_PORT_SERVER_STRING);
+
+		/*=============================== ASSERT PARAMETERS  ===========================*/
+
+		evt_test->assert_num_params_pushed(5);
+	}
+}
+
 TEST(SyscallExit, sendmmsgX_ipv6_udp_message_no_snaplen) {
 	auto evt_test = get_syscall_event_test(__NR_sendmmsg, EXIT_EVENT);
 

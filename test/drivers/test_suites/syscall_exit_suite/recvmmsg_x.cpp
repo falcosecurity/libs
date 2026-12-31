@@ -593,6 +593,120 @@ TEST(SyscallExit, recvmmsgX_ipv4_udp_truncated) {
 	evt_test->assert_num_params_pushed(6);
 }
 
+TEST(SyscallExit, recvmmsgX_ipv4_udp_large_buffers) {
+	/* The buffers must be written before the syscall: if their pages are not mapped, the driver
+	 * fails to read them and captures no data, whatever the snaplen is. */
+	std::string single(65535, 'X');
+	std::string first(30, 'X');
+	std::string second(30, 'X');
+	std::string third(65535, 'X');
+
+	std::vector<std::vector<struct iovec>> buffers = {{{single.data(), single.size()}},
+	                                                  {{first.data(), first.size()},
+	                                                   {second.data(), second.size()},
+	                                                   {third.data(), third.size()}}};
+	const std::vector<std::string> payloads = {std::string(SHORT_MESSAGE, SHORT_MESSAGE_LEN),
+	                                           std::string(LONG_MESSAGE, LONG_MESSAGE_LEN)};
+	/* The captured length is limited by the message in the first case, by the snaplen in the
+	 * second one. */
+	const std::vector<int> captured_lens = {SHORT_MESSAGE_LEN, DEFAULT_SNAPLEN};
+
+	for(size_t i = 0; i < buffers.size(); i++) {
+		SCOPED_TRACE("message " + std::to_string(i));
+		auto evt_test = get_syscall_event_test(__NR_recvmmsg, EXIT_EVENT);
+
+		evt_test->enable_capture();
+
+		/*=============================== TRIGGER SYSCALL  ===========================*/
+
+		int32_t client_socket_fd = 0;
+		int32_t server_socket_fd = 0;
+		sockaddr_in client_addr = {};
+		sockaddr_in server_addr = {};
+		evt_test->connect_ipv4_udp_client_to_server(&client_socket_fd,
+		                                            &client_addr,
+		                                            &server_socket_fd,
+		                                            &server_addr);
+
+		int64_t sent_bytes = syscall(__NR_sendto,
+		                             client_socket_fd,
+		                             payloads[i].data(),
+		                             payloads[i].size(),
+		                             0,
+		                             &server_addr,
+		                             sizeof(server_addr));
+		assert_syscall_state(SYSCALL_SUCCESS,
+		                     "sendto (client)",
+		                     sent_bytes,
+		                     EQUAL,
+		                     (int64_t)payloads[i].size());
+
+		sockaddr_in name = {};
+		struct mmsghdr msg = {};
+		msg.msg_hdr.msg_name = &name;
+		msg.msg_hdr.msg_namelen = sizeof(name);
+		msg.msg_hdr.msg_iov = buffers[i].data();
+		msg.msg_hdr.msg_iovlen = buffers[i].size();
+
+		uint32_t vlen = 1;
+		int flags = 0;
+		assert_syscall_state(SYSCALL_SUCCESS,
+		                     "recvmmsg (server)",
+		                     syscall(__NR_recvmmsg, server_socket_fd, &msg, vlen, flags, NULL),
+		                     EQUAL,
+		                     vlen);
+
+		/* Cleaning phase */
+		syscall(__NR_shutdown, server_socket_fd, 2);
+		syscall(__NR_shutdown, client_socket_fd, 2);
+		syscall(__NR_close, server_socket_fd);
+		syscall(__NR_close, client_socket_fd);
+
+		/*=============================== TRIGGER SYSCALL ===========================*/
+
+		evt_test->disable_capture();
+
+		evt_test->assert_event_presence();
+
+		if(HasFatalFailure()) {
+			return;
+		}
+
+		evt_test->parse_event();
+
+		evt_test->assert_header();
+
+		/*=============================== ASSERT PARAMETERS  ===========================*/
+
+		/* Parameter 1: res (type: PT_ERRNO) */
+		evt_test->assert_numeric_param(1, (int64_t)payloads[i].size());
+
+		/* Parameter 2: fd (type: PT_FD) */
+		evt_test->assert_numeric_param(2, (int64_t)server_socket_fd);
+
+		/* Parameter 3: size (type: PT_UINT32) */
+		evt_test->assert_numeric_param(3, (uint32_t)payloads[i].size());
+
+		/* Parameter 4: data (type: PT_BYTEBUF) */
+		evt_test->assert_bytebuf_param(4, payloads[i].data(), captured_lens[i]);
+
+		/* Parameter 5: tuple (type: PT_SOCKTUPLE) */
+		evt_test->assert_tuple_inet_param(5,
+		                                  PPM_AF_INET,
+		                                  IPV4_CLIENT,
+		                                  IPV4_SERVER,
+		                                  IPV4_PORT_CLIENT_STRING,
+		                                  IPV4_PORT_SERVER_STRING);
+
+		/* Parameter 6: msg_control (type: PT_BYTEBUF) */
+		evt_test->assert_empty_param(6);
+
+		/*=============================== ASSERT PARAMETERS  ===========================*/
+
+		evt_test->assert_num_params_pushed(6);
+	}
+}
+
 TEST(SyscallExit, recvmmsgX_ipv6_udp_no_snaplen) {
 	auto evt_test = get_syscall_event_test(__NR_recvmmsg, EXIT_EVENT);
 
