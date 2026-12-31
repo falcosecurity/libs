@@ -1290,6 +1290,10 @@ cgroups_error:
 			}
 			/* Before freeing the exefile we catch the resolved path for symlink resolution */
 			trusted_exepath = d_path(&exe_file->f_path, buf, PAGE_SIZE);
+			/* d_path() returns an ERR_PTR on failure */
+			if(IS_ERR(trusted_exepath)) {
+				trusted_exepath = NULL;
+			}
 			fput(exe_file);
 		}
 
@@ -5430,6 +5434,10 @@ int f_sys_open_by_handle_at_x(struct event_filler_arguments *args) {
 			 * where the file path effectively starts.
 			 */
 			pathname = d_path(&file->f_path, buf, PAGE_SIZE);
+			/* d_path() returns an ERR_PTR on failure */
+			if(IS_ERR(pathname)) {
+				pathname = NULL;
+			}
 			fput(file);
 		}
 	}
@@ -7835,6 +7843,10 @@ cgroups_error:
 		}
 		/* Before free the exefile we catch the resolved path for symlink resolution */
 		trusted_exepath = d_path(&exe_file->f_path, buf, PAGE_SIZE);
+		/* d_path() returns an ERR_PTR on failure */
+		if(IS_ERR(trusted_exepath)) {
+			trusted_exepath = NULL;
+		}
 		fput(exe_file);
 	}
 
