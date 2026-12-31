@@ -45,7 +45,8 @@ TEST(GenericTracepoints, page_fault_kernel) {
 	evt_test->assert_only_param_len(1, sizeof(uint64_t));
 
 	/* Parameter 2: ip (type: PT_UINT64) */
-	evt_test->assert_only_param_len(2, sizeof(uint64_t));
+	/* A kernel address. */
+	evt_test->assert_numeric_param(2, (uint64_t)0xffff800000000000, GREATER_EQUAL);
 
 	/* Parameter 3: error (type: PT_FLAGS32) */
 	evt_test->assert_only_param_len(3, sizeof(uint32_t));

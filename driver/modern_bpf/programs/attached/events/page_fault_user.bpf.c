@@ -34,7 +34,7 @@ int BPF_PROG(pf_user, unsigned long address, struct pt_regs *regs, unsigned long
 
 	/* Parameter 2: ip (type: PT_UINT64) */
 	long unsigned int ip = 0;
-	bpf_probe_read_kernel(&ip, sizeof(ip), (void *)regs->ip);
+	BPF_CORE_READ_INTO(&ip, regs, ip);
 	ringbuf__store_u64(&ringbuf, ip);
 
 	/* Parameter 3: error (type: PT_FLAGS32) */
