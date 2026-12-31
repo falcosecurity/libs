@@ -120,6 +120,12 @@ struct scap_vtable;
 //
 #define SCAP_PROC_SCAN_LOG_NONE 0
 
+//
+// Value for proc_scan_mountinfo_timeout_ms field in scap_open_args, to specify
+// that the time for mountinfo files has no limit
+//
+#define SCAP_PROC_SCAN_MOUNTINFO_TIMEOUT_NONE 0
+
 /*!
   \brief Statistics about an in progress capture
 */
@@ -230,10 +236,9 @@ typedef struct scap_fdinfo {
 		struct {
 			uint32_t open_flags;             ///< Flags associated with the file
 			char fname[SCAP_MAX_PATH_SIZE];  ///< Name associated to this file
-			uint32_t mount_id;  ///< The id of the vfs mount the file is in until we find dev
-			                    ///< major:minor
-			uint32_t dev;       ///< Major/minor number of the device containing this file
-		} regularinfo;          ///< Information specific to regular files
+			uint32_t mount_id;           ///< The id of the vfs mount the file is in, 0 if not known
+			uint32_t dev;                ///< Major/minor number of the device containing this file
+		} regularinfo;                   ///< Information specific to regular files
 		char fname[SCAP_MAX_PATH_SIZE];  ///< The name for file system FDs
 	} info;
 	UT_hash_handle hh;  ///< makes this structure hashable
@@ -298,15 +303,6 @@ typedef struct scap_threadinfo {
 
 	UT_hash_handle hh;  ///< makes this structure hashable
 } scap_threadinfo;
-
-/*!
-  \brief Mount information
-*/
-typedef struct scap_mountinfo {
-	uint64_t mount_id;  ///< mount id from /proc/self/mountinfo
-	uint32_t dev;       ///< device number
-	UT_hash_handle hh;  ///< makes this structure hashable
-} scap_mountinfo;
 
 //
 // The following stuff is byte aligned because we save it to disk.

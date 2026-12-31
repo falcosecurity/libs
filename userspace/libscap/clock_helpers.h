@@ -18,16 +18,31 @@ limitations under the License.
 #ifndef __CLOCK_HELPERS_H
 #define __CLOCK_HELPERS_H
 
+#include <stdint.h>
+#include <time.h>
+
 #define SCAP_GET_CUR_TS_MS_CONTEXT_INIT ((uint64_t)0)
 #define SCAP_GET_CUR_TS_MS_CONTEXT_ERROR_FLAG ((uint64_t)0x8000000000000000)
 #define SCAP_GET_CUR_TS_MS_CONTEXT_PREV_VALUE_MASK ((uint64_t)0x7fffffffffffffff)
 
+#define S_TO_NS(_sec) (((uint64_t)_sec) * (uint64_t)(1000 * 1000 * 1000))
 #define S_TO_MS(_sec) (((uint64_t)_sec) * (uint64_t)1000)
 #define NS_TO_MS(_ns) (((uint64_t)_ns) / ((uint64_t)(1000 * 1000)))
 
 #ifndef __always_inline
 #define __always_inline inline
 #endif
+
+/**
+ * Return the time of CLOCK_MONOTONIC in ns, or 0 if the system call fails.
+ */
+static __always_inline uint64_t scap_get_monotonic_ts_ns(void) {
+	struct timespec ts;
+	if(clock_gettime(CLOCK_MONOTONIC, &ts)) {
+		return 0;
+	}
+	return S_TO_NS(ts.tv_sec) + (uint64_t)ts.tv_nsec;
+}
 
 /**
  * Return monotonically increasing time in ms.

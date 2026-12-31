@@ -77,6 +77,7 @@ static int dump_regular_or_device_file(struct seq_file *seq,
 	struct mount *mnt = extract__mount_from_file(file);
 	uint32_t mnt_id = (uint32_t)BPF_CORE_READ(mnt, mnt_id);
 	uint64_t ino_num = extract__ino_from_inode(inode);
+	uint32_t dev = (uint32_t)extract__dev_from_inode(inode);
 
 	struct auxiliary_map *auxmap = auxmap_iter__get();
 	if(!auxmap) {
@@ -95,6 +96,8 @@ static int dump_regular_or_device_file(struct seq_file *seq,
 	auxmap__store_u32_param(auxmap, mnt_id);
 	/* Parameter 5: ino_num (type: PT_UINT64) */
 	auxmap__store_u64_param(auxmap, ino_num);
+	/* Parameter 6: dev (type: PT_UINT32) */
+	auxmap__store_u32_param(auxmap, dev);
 
 	auxmap_iter__finalize_event_header(auxmap);
 	return auxmap_iter__submit_event(auxmap, seq);

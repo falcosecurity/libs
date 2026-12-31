@@ -495,8 +495,7 @@ static void fdinfo_from_task_file_regular_evt(scap_fdinfo *fdinfo,
 	                       sizeof(fdinfo->info.regularinfo.fname),
 	                       &evt_params[1]);                         // path
 	COPY_PARAM(fdinfo->info.regularinfo.mount_id, &evt_params[3]);  // mnt_id
-	// Don't know why, but this is always set to 0 in linux/scap_fds.c.
-	fdinfo->info.regularinfo.dev = 0;
+	COPY_PARAM(fdinfo->info.regularinfo.dev, &evt_params[5]);       // dev
 }
 
 static scap_fd_type scap_fd_type_from_anon_inode_fd_type(const uint8_t fd_type) {

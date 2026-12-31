@@ -23,9 +23,7 @@ limitations under the License.
 
 #include <libsinsp/state/table.h>
 #include <libsinsp/fdinfo.h>
-#include <libsinsp/plugin.h>
 #include <libsinsp/sinsp_fdinfo_factory.h>
-#include <libsinsp/sinsp_mode.h>
 
 // Forward declare sinsp_stats_v2 to avoid including metrics_collector.h here.
 struct sinsp_stats_v2;
@@ -46,15 +44,12 @@ public:
 	struct ctor_params {
 		// The following fields are externally provided and access to them is expected to be
 		// read-only.
-		const sinsp_mode& m_sinsp_mode;
 		const uint32_t m_max_table_size;
 		const sinsp_fdinfo_factory m_fdinfo_factory;
-		const std::shared_ptr<const sinsp_plugin> m_input_plugin;
 
 		// The following fields are externally provided and expected to be populated/updated by the
 		// fdtable.
 		std::shared_ptr<sinsp_stats_v2> m_sinsp_stats_v2;
-		scap_platform* const& m_scap_platform;
 	};
 
 	explicit sinsp_fdtable(const std::shared_ptr<ctor_params>& params);
@@ -167,10 +162,6 @@ public:
 
 	void reset_cache() const;
 
-	inline uint64_t get_tid() const { return m_tid; }
-
-	inline void set_tid(uint64_t v) { m_tid = v; }
-
 	// ---- libsinsp::state::table implementation ----
 
 	size_t entries_count() const override { return size(); }
@@ -205,9 +196,6 @@ public:
 private:
 	// Parameters provided at fdtable construction phase.
 	// Notice: the struct instance is shared among all fdtable instances.
-	// Notice 2: this should be a plain const reference, but use a shared_ptr or the compiler will
-	// complain about referencing a member (m_input_plugin) whose lifetime is shorter than the
-	// ctor_params object in sinsp constructor.
 	const std::shared_ptr<ctor_params> m_params;
 
 	using table_t = std::unordered_map<int64_t, std::shared_ptr<sinsp_fdinfo>>;
@@ -231,12 +219,7 @@ private:
 	//
 	mutable int64_t m_last_accessed_fd;
 	mutable std::shared_ptr<sinsp_fdinfo> m_last_accessed_fdinfo;
-	uint64_t m_tid;
 	std::shared_ptr<sinsp_fdinfo> m_nullptr_ret;  // needed for returning a reference
-
-	bool is_syscall_plugin_enabled() const {
-		return m_params->m_sinsp_mode.is_plugin() && m_params->m_input_plugin->id() == 0;
-	}
 
 	// The immutable empty contents that every fd table starts out referencing,
 	// one instance per thread. A table that never owns fds allocates nothing. The
@@ -277,7 +260,6 @@ private:
 		return slot.get();
 	}
 
-	inline void lookup_device(sinsp_fdinfo& fdi) const;
 	const std::shared_ptr<sinsp_fdinfo>& find_ref(int64_t fd) const;
 	const std::shared_ptr<sinsp_fdinfo>& add_ref(int64_t fd,
 	                                             std::shared_ptr<sinsp_fdinfo>&& fdinfo);

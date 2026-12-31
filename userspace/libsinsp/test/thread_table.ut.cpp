@@ -1547,34 +1547,6 @@ TEST_F(sinsp_with_test_input, THRD_TABLE_a_table_of_its_own_is_not_shared) {
 	EXPECT_NE(own_table->get_fdtable().find(6), nullptr);
 }
 
-/* A table reads mount information through a live thread that holds it. When that thread leaves,
- * the lookup moves to another thread of the table.
- */
-TEST_F(sinsp_with_test_input, THRD_TABLE_fd_table_lookup_moves_to_a_live_holder) {
-	add_default_init_thread();
-	open_inspector();
-	auto& manager = *m_inspector.m_thread_manager;
-	const auto add = [&](int64_t tid, uint32_t flags) {
-		auto thread = m_inspector.get_threadinfo_factory().create();
-		thread->m_tid = tid;
-		thread->m_pid = 70;
-		thread->set_ptid(INIT_TID);
-		thread->m_comm = "proc";
-		thread->m_flags = flags;
-		thread->get_fdtable().set_tid(tid);
-		manager.add_thread(std::move(thread), true);
-	};
-	// The thread comes first, so the table reads through it.
-	add(71, PPM_CL_CLONE_THREAD | PPM_CL_CLONE_FILES);
-	add(70, 0);
-	auto main_thread = manager.find_thread(70, true);
-	ASSERT_NE(main_thread, nullptr);
-	EXPECT_EQ(main_thread->get_fdtable().get_tid(), 71);
-
-	manager.remove_thread(71);
-	EXPECT_EQ(main_thread->get_fdtable().get_tid(), 70);
-}
-
 /* A removed thread that a caller still holds gives its table to nobody. Here the group lives on
  * with a thread that has a table of its own, and the main thread that sinsp finds later starts
  * with a table of its own, not with the table that sinsp already reported as erased.
@@ -1647,8 +1619,8 @@ TEST_F(sinsp_with_test_input, THRD_TABLE_a_refreshed_main_thread_keeps_its_fresh
 }
 
 /* A lookup can replace the entry of a leader that became a zombie. The threads that shared the old
- * table share the fresh one, and it reads mount information through one of them. */
-TEST_F(sinsp_with_test_input, THRD_TABLE_a_refreshed_zombie_leader_reads_through_a_live_thread) {
+ * table share the fresh one. */
+TEST_F(sinsp_with_test_input, THRD_TABLE_a_refreshed_zombie_leader_shares_its_fresh_table) {
 	add_default_init_thread();
 	open_inspector();
 	auto& manager = *m_inspector.m_thread_manager;
@@ -1659,7 +1631,6 @@ TEST_F(sinsp_with_test_input, THRD_TABLE_a_refreshed_zombie_leader_reads_through
 		thread->set_ptid(INIT_TID);
 		thread->m_comm = "proc";
 		thread->m_flags = flags;
-		thread->get_fdtable().set_tid(tid);
 		manager.add_thread(std::move(thread), true);
 		return manager.find_thread(tid, true);
 	};
@@ -1671,7 +1642,6 @@ TEST_F(sinsp_with_test_input, THRD_TABLE_a_refreshed_zombie_leader_reads_through
 	ASSERT_NE(zombie, nullptr);
 	ASSERT_TRUE(zombie->is_dead());
 	EXPECT_EQ(worker->get_fd_table(), zombie->get_fd_table());
-	EXPECT_EQ(zombie->get_fdtable().get_tid(), 701);
 }
 
 /* A full refresh adds every thread first and joins the groups at the end. A thread that exited
@@ -1947,8 +1917,6 @@ TEST_F(sinsp_with_test_input, THRD_TABLE_proc_scan_zombie_leader_is_not_alive) {
 	EXPECT_TRUE(leader->is_dead());
 	EXPECT_EQ(thread->m_tginfo->get_thread_count(), 1);
 	EXPECT_EQ(leader->get_fd_table(), thread->get_fd_table());
-	// The mount lookup goes through the live thread.
-	EXPECT_EQ(thread->get_fdtable().get_tid(), 101);
 
 	erased_fds_observer observer;
 	m_inspector.set_observer(&observer);

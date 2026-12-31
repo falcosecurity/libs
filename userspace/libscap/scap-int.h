@@ -77,8 +77,6 @@ bool scap_alloc_proclist_info(struct ppm_proclist_info** proclist_p,
                               char* error);
 void scap_free_proclist_info(struct ppm_proclist_info* proclist);
 
-void scap_free_device_table(scap_mountinfo* dev_list);
-
 //
 //
 // Useful stuff

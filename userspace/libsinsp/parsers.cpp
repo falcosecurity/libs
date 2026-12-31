@@ -857,7 +857,6 @@ void sinsp_parser::parse_clone_exit_caller(sinsp_evt &evt,
 			 */
 			const sinsp_fdtable *fd_table_ptr = caller_tinfo->get_fd_table();
 			if(fd_table_ptr != nullptr) {
-				child_tinfo->get_fdtable().set_tid(child_tinfo->m_tid);
 				child_tinfo->get_fdtable().share_from(*fd_table_ptr);
 			} else {
 				/* This should never happen */
@@ -1292,7 +1291,6 @@ void sinsp_parser::parse_clone_exit_child(sinsp_evt &evt, sinsp_parser_verdict &
 			 */
 			const sinsp_fdtable *fd_table_ptr = lookup_tinfo->get_fd_table();
 			if(fd_table_ptr != nullptr) {
-				child_tinfo->get_fdtable().set_tid(child_tinfo->m_tid);
 				child_tinfo->get_fdtable().share_from(*fd_table_ptr);
 			} else {
 				/* This should never happen */

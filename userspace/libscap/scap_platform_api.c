@@ -46,16 +46,6 @@ scap_userlist* scap_get_user_list(struct scap_platform* platform) {
 	return NULL;
 }
 
-uint32_t scap_get_device_by_mount_id(struct scap_platform* platform,
-                                     const int64_t tid,
-                                     const unsigned long requested_mount_id) {
-	if(platform && platform->m_vtable->get_device_by_mount_id) {
-		return platform->m_vtable->get_device_by_mount_id(platform, tid, requested_mount_id);
-	}
-
-	return 0;
-}
-
 int32_t scap_proc_get(struct scap_platform* platform, int64_t tid, bool scan_sockets) {
 	if(platform && platform->m_vtable->get_proc) {
 		return platform->m_vtable->get_proc(platform, tid, scan_sockets);

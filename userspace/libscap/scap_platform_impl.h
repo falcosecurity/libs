@@ -53,12 +53,6 @@ struct scap_platform_vtable {
 	// platform->m_addrlist
 	int32_t (*refresh_addr_list)(struct scap_platform* platform);
 
-	// given a mount id, return the device major:minor
-	// XXX this is Linux-specific
-	uint32_t (*get_device_by_mount_id)(struct scap_platform*,
-	                                   int64_t tid,
-	                                   unsigned long requested_mount_id);
-
 	int32_t (*get_proc)(struct scap_platform*, int64_t tid, bool scan_sockets);
 
 	int32_t (*refresh_proc_table)(struct scap_platform*, struct scap_proclist* proclist);

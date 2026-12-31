@@ -172,12 +172,9 @@ sinsp::sinsp(bool with_metrics):
         m_fdtable_dyn_fields{libsinsp::state::dynamic_field_infos::make<sinsp_fdinfo>()},
         m_fdinfo_factory{this, &m_external_event_processor, m_fdtable_dyn_fields},
         m_fdtable_ctor_params{std::make_shared<sinsp_fdtable::ctor_params>(
-                sinsp_fdtable::ctor_params{m_mode,
-                                           s_max_fdtable_size,
+                sinsp_fdtable::ctor_params{s_max_fdtable_size,
                                            m_fdinfo_factory,
-                                           m_input_plugin,
-                                           m_sinsp_stats_v2,
-                                           m_platform})},
+                                           m_sinsp_stats_v2})},
         m_fdtable_factory{m_fdtable_ctor_params},
         // After m_threadinfo_ctor_params initialization, the thread manager and the usergroup
         // manager refer to non-initialized sinsp's fields. This is not a problem as long
@@ -247,6 +244,7 @@ sinsp::sinsp(bool with_metrics):
 
 	m_proc_scan_timeout_ms = SCAP_PROC_SCAN_TIMEOUT_NONE;
 	m_proc_scan_log_interval_ms = SCAP_PROC_SCAN_LOG_NONE;
+	m_proc_scan_mountinfo_timeout_ms = DEFAULT_PROC_SCAN_MOUNTINFO_TIMEOUT_MS;
 
 	m_replay_scap_evt = nullptr;
 
@@ -477,6 +475,7 @@ void sinsp::open_common(scap_open_args* oargs,
 	oargs->log_fn = &sinsp_scap_log_fn;
 	oargs->proc_scan_timeout_ms = m_proc_scan_timeout_ms;
 	oargs->proc_scan_log_interval_ms = m_proc_scan_log_interval_ms;
+	oargs->proc_scan_mountinfo_timeout_ms = m_proc_scan_mountinfo_timeout_ms;
 
 	m_h = scap_alloc();
 	if(m_h == nullptr) {
@@ -2051,6 +2050,10 @@ void sinsp::set_proc_scan_timeout_ms(uint64_t val) {
 
 void sinsp::set_proc_scan_log_interval_ms(uint64_t val) {
 	m_proc_scan_log_interval_ms = val;
+}
+
+void sinsp::set_proc_scan_mountinfo_timeout_ms(uint64_t val) {
+	m_proc_scan_mountinfo_timeout_ms = val;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
